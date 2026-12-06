@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from jidou.api.lookups import get_or_404, get_show_or_404, one_or_404
+from jidou.api.query_params import parse_enum_query
 from jidou.database import get_session
 from jidou.models.episode import Episode
 from jidou.models.watchlist import WatchlistEntry, WatchlistStatus
@@ -82,15 +83,7 @@ async def list_watchlist(
         .outerjoin(next_up_sq, true())
     )
 
-    if status is not None:
-        try:
-            WatchlistStatus(status)
-        except ValueError:
-            valid = [s.value for s in WatchlistStatus]
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid status {status!r}. Must be one of: {valid}",
-            ) from None
+    if parse_enum_query(status, WatchlistStatus, "status") is not None:
         stmt = stmt.where(WatchlistEntry.status == status)
     if show_id is not None:
         stmt = stmt.where(WatchlistEntry.show_id == show_id)

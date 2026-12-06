@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jidou.api.dependencies import get_llm_service, get_tmdb
 from jidou.api.file_read_query import reload_file_read, select_file_read
 from jidou.api.lookups import get_or_404, one_or_404
+from jidou.api.query_params import parse_enum_query
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, IgnoredReason
 from jidou.orchestrators.manual_match_orchestrator import ManualMatchOrchestrator
@@ -81,15 +82,8 @@ async def list_files(
     """
     filters = []
 
-    if status is not None:
-        try:
-            file_status = FileStatus(status)
-        except ValueError:
-            valid = [s.value for s in FileStatus]
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid status {status!r}. Must be one of: {valid}",
-            ) from None
+    file_status = parse_enum_query(status, FileStatus, "status")
+    if file_status is not None:
         filters.append(DownloadedFile.status == file_status)
     elif not show_ignored:
         filters.append(DownloadedFile.status != FileStatus.IGNORED)

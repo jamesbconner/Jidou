@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jidou.api.query_params import parse_enum_query
 from jidou.database import get_session
 from jidou.models.task import ACTIVE_TASK_STATUSES, BackgroundTask, TaskStatus
 from jidou.schemas.task_schema import TaskList, TaskRead, TaskTrigger
@@ -18,30 +19,6 @@ from jidou.workers.celery_app import celery_app
 router = APIRouter(tags=["tasks"])
 
 
-def _parse_status(status: str | None) -> TaskStatus | None:
-    """Validate an optional ``status`` query value.
-
-    Args:
-        status: Raw query value, or ``None`` when the filter is not used.
-
-    Returns:
-        The matching :class:`TaskStatus`, or ``None`` when no filter was given.
-
-    Raises:
-        HTTPException: 400 listing the valid statuses when *status* is unknown.
-    """
-    if status is None:
-        return None
-    try:
-        return TaskStatus(status)
-    except ValueError:
-        valid = [s.value for s in TaskStatus]
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid status {status!r}. Must be one of: {valid}",
-        ) from None
-
-
 @router.get("/tasks/count")
 async def count_tasks(
     task_type: str | None = Query(default=None),
@@ -54,7 +31,7 @@ async def count_tasks(
     Raises:
         HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
     """
-    parsed_status = _parse_status(status)
+    parsed_status = parse_enum_query(status, TaskStatus, "status")
     stmt = select(func.count()).select_from(BackgroundTask)
     if task_type is not None:
         stmt = stmt.where(BackgroundTask.task_type == task_type)
@@ -80,7 +57,7 @@ async def list_tasks(
     Raises:
         HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
     """
-    parsed_status = _parse_status(status)
+    parsed_status = parse_enum_query(status, TaskStatus, "status")
     stmt = select(BackgroundTask).order_by(BackgroundTask.created_at.desc())
     if task_type is not None:
         stmt = stmt.where(BackgroundTask.task_type == task_type)

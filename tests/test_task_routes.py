@@ -1,5 +1,6 @@
 """Tests for the /tasks REST API routes."""
 
+from collections.abc import AsyncIterator, Callable
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -545,10 +546,12 @@ def test_trigger_task_dispatches_the_matching_worker(task_type: str, target: str
 # ---------------------------------------------------------------------------
 
 
-def _capturing_session_override(executed: list[object]) -> "type[AsyncMock]":
+def _capturing_session_override(
+    executed: list[object],
+) -> Callable[[], AsyncIterator[AsyncMock]]:
     """Session override that records every statement passed to ``execute``."""
 
-    async def _mock_session() -> AsyncMock:
+    async def _mock_session() -> AsyncIterator[AsyncMock]:
         session = AsyncMock()
         result = MagicMock()
         result.scalars.return_value.all.return_value = []
@@ -561,7 +564,7 @@ def _capturing_session_override(executed: list[object]) -> "type[AsyncMock]":
         session.execute = AsyncMock(side_effect=_execute)
         yield session
 
-    return _mock_session  # type: ignore[return-value]
+    return _mock_session
 
 
 def _compiled(stmt: object) -> str:
