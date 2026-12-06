@@ -248,6 +248,20 @@ The Dashboard is an optional page (toggle in Settings; `/dashboard`) showing a p
 
 ![Dashboard Recently Added carousels](screenshots/dashboard-carousels.png)
 
+### Dashboard attention
+
+`GET /api/admin/issues` reports what currently needs attention, one entry per kind. Each kind has its own switch under **Settings > Features > Dashboard attention**; a switched-off kind is returned as `null` and its queries are not run.
+
+| Kind | Counts | On by default |
+|---|---|---|
+| Files | files that are unmatched or in an error state | yes |
+| Shows | shows missing a local path, a content type or any episodes (the Data Quality checks) | yes |
+| Missing episodes | episodes that have aired but have no file, for shows that track missing episodes; Specials are not counted. Same definition as the per-show missing count on the Shows page | yes |
+| Orphaned records | tracking records left behind when a rematch could not carry them over | yes |
+| Failed tasks | background tasks that failed in the last 7 days (cancelled tasks are not counted) | yes |
+| Services | failing database, Redis, Celery worker or missing TMDB/SFTP configuration; checked at most once a minute, and never by contacting TMDB, SFTP or the LLM | yes |
+| Schedules | sync, RSS import or metadata refresh switched off | **no** — running without a schedule is a normal setup, and an always-on warning would stop "all clear" from ever showing |
+
 ---
 
 ## Airing calendar
@@ -264,7 +278,7 @@ An optional calendar page (toggle in Settings) showing episodes airing in a date
 
 The **Settings** page is split into four tabs:
 - **General** — read-only env-backed configuration, broken into discrete cards: Application (name, debug, API auth), Database, Redis, TMDB (API key status, base URL, rate limit, cache TTL), LLM (provider, model, host, cache TTL), SFTP (host, port, username, remote/noscan paths), Media Paths (host and container paths per content type), and Image Cache (backend, host path, expiration/retention).
-- **Features** — grouped by the page each setting affects: **Show Detail** (the banner style — a browser-local preference — and [Similar Titles](#similar-titles): enable/disable the carousel, how many titles it shows (1–40), and whether it includes titles not yet in your library), **Dashboard** (whether adult-flagged content appears at all, enforced server-side rather than just hidden in the UI, plus the Recently Added Episodes/Movies carousels and their artwork), and **Optional Pages** (show/hide the Dashboard, Calendar, and Discover pages and their nav links).
+- **Features** — grouped by the page each setting affects: **Show Detail** (the banner style — a browser-local preference — and [Similar Titles](#similar-titles): enable/disable the carousel, how many titles it shows (1–40), and whether it includes titles not yet in your library), **Dashboard** (whether adult-flagged content appears at all, enforced server-side rather than just hidden in the UI, plus the Recently Added Episodes/Movies carousels and their artwork), **Dashboard attention** (which kinds of problem [`GET /api/admin/issues`](api.md) reports; see [Dashboard attention](#dashboard-attention)), and **Optional Pages** (show/hide the Dashboard, Calendar, and Discover pages and their nav links).
 - **Services** — connection tests and status for TMDB, SFTP, Redis, and the LLM provider, the TMDB response cache, and the sync/RSS import schedules.
 - **Data** — text-file import, database export/import, the SFTP baseline (seed) task, and **Show Metadata Backfill**: a one-click trigger (dry-run supported) for the `backfill_show_metadata` task, which re-fetches full TMDB details for any show that's missing genre/external-ID data — see [Show library](#show-library).
 - Config values on the General tab are read-only here (edit `.env` and restart to change them); the toggles on the Features tab are the only settings persisted to the database (`app_settings` table) and changeable at runtime.
