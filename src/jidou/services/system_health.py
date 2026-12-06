@@ -166,16 +166,17 @@ async def get_cached_internal_health(
     """
     global _cache
 
-    def fresh(entry: CachedHealth | None) -> bool:
-        return entry is not None and (_now() - entry.checked_at).total_seconds() < ttl_seconds
+    def fresh_entry() -> CachedHealth | None:
+        entry = _cache
+        if entry is not None and (_now() - entry.checked_at).total_seconds() < ttl_seconds:
+            return entry
+        return None
 
-    if fresh(_cache):
-        assert _cache is not None
-        return _cache
+    if (hit := fresh_entry()) is not None:
+        return hit
     async with _lock:
-        if fresh(_cache):
-            assert _cache is not None
-            return _cache
+        if (hit := fresh_entry()) is not None:
+            return hit
         services = await run_internal_checks(db_session, skip_worker_ping_if_redis_down=True)
         result = CachedHealth(services=services, checked_at=_now())
         if services.get("redis", {}).get("ok"):

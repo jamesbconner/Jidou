@@ -1105,6 +1105,48 @@
         "title": "EpisodeList",
         "type": "object"
       },
+      "FailedTaskIssues": {
+        "description": "Background tasks that failed recently.",
+        "properties": {
+          "count": {
+            "description": "Tasks that failed in the last 7 days",
+            "title": "Count",
+            "type": "integer"
+          },
+          "latest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the most recent failed task failed",
+            "title": "Latest At"
+          },
+          "latest_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Type of the most recent failed task",
+            "title": "Latest Type"
+          }
+        },
+        "required": [
+          "count",
+          "latest_type",
+          "latest_at"
+        ],
+        "title": "FailedTaskIssues",
+        "type": "object"
+      },
       "FeedAddShowRequest": {
         "additionalProperties": false,
         "description": "Create (or reuse) a show and its subscription from one feed group.\n\nExactly one of ``show_id`` (a show already in the library) or ``show`` (a\nTMDB result to add) must be given.\n\nAttributes:\n    parsed_name: The group's ``parsed_name`` from the entries response.\n        Taught as an alias of the chosen show so later files and entries\n        named that way match it directly.\n    show_id: Existing library show to subscribe.\n    show: TMDB result to add to the library first.\n    name: Subscription name; defaults to the show title.\n    regex_include: Include pattern (empty/None selects nothing in YaRSS2).\n    regex_exclude: Exclude pattern.\n    regex_include_ignorecase: Case-insensitive include matching.\n    regex_exclude_ignorecase: Case-insensitive exclude matching.\n    enabled: When true the subscription is active and included in the next\n        publish; when false it is saved in Jidou only.\n    dry_run: Validate and report what would happen without writing.",
@@ -1524,6 +1566,27 @@
         "title": "FeedRegexTestRequest",
         "type": "object"
       },
+      "FileIssues": {
+        "description": "Files that need manual attention.",
+        "properties": {
+          "errored": {
+            "description": "Files in status error",
+            "title": "Errored",
+            "type": "integer"
+          },
+          "unmatched": {
+            "description": "Files in status unmatched",
+            "title": "Unmatched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unmatched",
+          "errored"
+        ],
+        "title": "FileIssues",
+        "type": "object"
+      },
       "FileMatchRequest": {
         "additionalProperties": false,
         "description": "Request body for assigning a show to an unmatched file.\n\nThree modes:\n- ``show_id`` only: assign an existing tracked show (fast path).\n- ``tmdb_id`` only or with ``local_path``/``content_type``: look up or\n  create the show on demand, then assign.\n- All omitted: reset the file to ``downloaded`` for automatic re-matching.",
@@ -1912,6 +1975,83 @@
         "title": "IgnoredReason",
         "type": "string"
       },
+      "IssuesResponse": {
+        "description": "Dashboard issues; a kind is ``null`` when it is switched off in Settings.",
+        "properties": {
+          "failed_tasks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailedTaskIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_episodes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissingEpisodeIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orphans": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrphanIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "services": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowIssues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "IssuesResponse",
+        "type": "object"
+      },
       "LinkFileRequest": {
         "additionalProperties": false,
         "description": "Payload for manually linking an on-disk file path to an episode.\n\n``replace`` mirrors ``LinkMovieFileRequest``: when the target episode is\nalready tracked, pass ``replace=True`` to unlink whatever currently\ntracks it (see ``_detach_episode_tracking``) and link *path* in its\nplace, instead of getting a 422.",
@@ -1961,6 +2101,42 @@
         ],
         "title": "MatchedBy",
         "type": "string"
+      },
+      "MissingEpisodeIssues": {
+        "description": "Aired episodes with no tracked file.",
+        "properties": {
+          "episodes": {
+            "description": "Aired, untracked episodes (Specials excluded)",
+            "title": "Episodes",
+            "type": "integer"
+          },
+          "shows": {
+            "description": "Shows with at least one such episode",
+            "title": "Shows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "episodes",
+          "shows"
+        ],
+        "title": "MissingEpisodeIssues",
+        "type": "object"
+      },
+      "OrphanIssues": {
+        "description": "Orphaned tracking records left behind by a rematch.",
+        "properties": {
+          "records": {
+            "description": "Unresolved orphaned tracking records",
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "OrphanIssues",
+        "type": "object"
       },
       "OrphanRead": {
         "description": "Orphaned tracking record returned by ``GET /orphans``.",
@@ -3693,6 +3869,82 @@
         "title": "ScannedFileMatch",
         "type": "object"
       },
+      "ScheduleIssues": {
+        "description": "Schedules that are switched off.",
+        "properties": {
+          "off": {
+            "description": "Names of the schedules that are off",
+            "items": {
+              "enum": [
+                "sync",
+                "rss_import",
+                "metadata_refresh"
+              ],
+              "type": "string"
+            },
+            "title": "Off",
+            "type": "array"
+          }
+        },
+        "required": [
+          "off"
+        ],
+        "title": "ScheduleIssues",
+        "type": "object"
+      },
+      "ServiceFailure": {
+        "description": "One failing internal check.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the check failed",
+            "title": "Error"
+          },
+          "name": {
+            "description": "Check name, such as database, redis or celery",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "error"
+        ],
+        "title": "ServiceFailure",
+        "type": "object"
+      },
+      "ServiceIssues": {
+        "description": "Internal services that are failing (cached for about 60 seconds).",
+        "properties": {
+          "checked_at": {
+            "description": "When the cached checks ran",
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "failing": {
+            "description": "Checks that are not ok",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFailure"
+            },
+            "title": "Failing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "failing",
+          "checked_at"
+        ],
+        "title": "ServiceIssues",
+        "type": "object"
+      },
       "ShowAliasesUpdate": {
         "additionalProperties": false,
         "description": "Payload for replacing the user-defined alias list on a show.\n\nOnly the ``user`` source is modified; TMDB and LLM aliases are preserved\nand the flat ``aliases`` column is rebuilt as their union.",
@@ -4144,6 +4396,39 @@
           "media_type"
         ],
         "title": "ShowIndexEntry",
+        "type": "object"
+      },
+      "ShowIssues": {
+        "description": "Shows with data-quality problems (same checks as the Data Quality tab).",
+        "properties": {
+          "no_content_type": {
+            "description": "Shows with no content type",
+            "title": "No Content Type",
+            "type": "integer"
+          },
+          "no_episodes": {
+            "description": "Non-movie shows with no episodes",
+            "title": "No Episodes",
+            "type": "integer"
+          },
+          "no_path": {
+            "description": "Shows with no local path",
+            "title": "No Path",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Unique shows with any problem below",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "no_path",
+          "no_content_type",
+          "no_episodes"
+        ],
+        "title": "ShowIssues",
         "type": "object"
       },
       "ShowList": {
@@ -6289,6 +6574,56 @@
           }
         },
         "summary": "System Health",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/issues": {
+      "get": {
+        "description": "Return the issues that need attention, for the dashboard panel.\n\nA kind switched off in Settings > Features is ``null`` and is not computed.\nNo external service is contacted; internal health is cached for about 60 s.\n\nArgs:\n    db_session: DB session (injected).\n\nReturns:\n    Counts per issue kind.",
+        "operationId": "get_issues_api_admin_issues_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Issues",
         "tags": [
           "admin"
         ]

@@ -16,6 +16,8 @@ from jidou.models.show import Show
 from jidou.models.task import BackgroundTask
 from jidou.models.watchlist import WatchlistEntry
 from jidou.schemas.admin_schema import StatsResponse
+from jidou.schemas.issues_schema import IssuesResponse
+from jidou.services.dashboard_issues import DashboardIssues
 from jidou.services.data_quality import count_show_data_quality
 from jidou.services.system_health import run_internal_checks
 
@@ -89,6 +91,24 @@ async def get_stats(
         dq_no_episodes=dq.no_episodes,
         dq_orphan=dq.orphan,
     )
+
+
+@router.get("/issues", response_model=IssuesResponse)
+async def get_issues(
+    db_session: AsyncSession = Depends(get_session),  # noqa: B008
+) -> IssuesResponse:
+    """Return the issues that need attention, for the dashboard panel.
+
+    A kind switched off in Settings > Features is ``null`` and is not computed.
+    No external service is contacted; internal health is cached for about 60 s.
+
+    Args:
+        db_session: DB session (injected).
+
+    Returns:
+        Counts per issue kind.
+    """
+    return await DashboardIssues(db_session).collect()
 
 
 @router.get("/stats/files-timeline")
