@@ -5,7 +5,7 @@ function TaskStatusBadge({ task }: { task: TaskRead | undefined }) {
   if (!task) return null
   const colors: Record<string, string> = {
     completed: 'text-green-600',
-    failed: 'text-red-500',
+    failed: 'text-[var(--color-ember-700)] dark:text-[var(--color-ember-300)]',
     running: 'text-blue-500',
     pending: 'text-yellow-600',
   }

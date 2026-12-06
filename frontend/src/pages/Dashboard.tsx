@@ -15,6 +15,7 @@ import { RecentEpisodesSection } from '@/components/RecentEpisodesSection'
 import { MediaDetailModal } from '@/components/MediaDetailModal'
 import { Card } from '@/components/ui/Card'
 import { useAdminStats, useFilesTimeline, usePipelineStatus, type RecentSort } from '@/hooks/useDashboard'
+import { statusColour } from '@/utils/statusColours'
 import type {
   FileTimelineEntry,
   RecentShowItem,
@@ -24,19 +25,6 @@ import type {
 type ModalItem =
   | { kind: 'show'; show: RecentShowItem; sort: RecentSort }
   | { kind: 'episode'; episode: RecentEpisodeItem; sort: RecentSort }
-
-// Colours for the pipeline status donut
-const STATUS_COLOURS: Record<string, string> = {
-  routed: '#22c55e',
-  matched: '#3b82f6',
-  routing: '#a855f7',
-  downloaded: '#06b6d4',
-  downloading: '#f59e0b',
-  discovered: '#94a3b8',
-  unmatched: '#f97316',
-  error: '#ef4444',
-  pending: '#d1d5db',
-}
 
 function LiveTask({ taskId }: { taskId: number }) {
   const { data: task } = useTask(taskId)
@@ -196,7 +184,7 @@ export default function Dashboard() {
                     paddingAngle={2}
                   >
                     {pipelineStatus.map((entry) => (
-                      <Cell key={entry.status} fill={STATUS_COLOURS[entry.status] ?? '#94a3b8'} />
+                      <Cell key={entry.status} fill={statusColour(entry.status)} />
                     ))}
                   </Pie>
                   <Tooltip
@@ -214,7 +202,7 @@ export default function Dashboard() {
                   <li key={entry.status} className="flex items-center gap-2">
                     <span
                       className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ background: STATUS_COLOURS[entry.status] ?? '#94a3b8' }}
+                      style={{ background: statusColour(entry.status) }}
                     />
                     <span className="capitalize text-gray-600 dark:text-gray-300 flex-1">{entry.status}</span>
                     <span className="font-medium text-gray-800 dark:text-gray-100">{entry.count}</span>

@@ -121,7 +121,7 @@ export function TaskProgressBar({ task, onCancel, onDelete }: Props) {
             className={clsx(
               'h-1.5 rounded-full transition-[width,background-color] duration-300',
               task.status === 'completed' ? 'bg-green-500' :
-              task.status === 'failed' ? 'bg-red-500' :
+              task.status === 'failed' ? 'bg-[var(--color-ember-500)]' :
               'bg-blue-500',
             )}
             style={{ width: `${pct}%` }}

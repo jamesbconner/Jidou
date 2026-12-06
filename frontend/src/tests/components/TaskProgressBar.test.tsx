@@ -28,6 +28,13 @@ describe('TaskProgressBar', () => {
     expect(screen.getByText('Scanning remote…')).toBeInTheDocument()
   })
 
+  test('a failed task draws its progress bar in ember, not red', () => {
+    const { container } = render(<TaskProgressBar task={{ ...baseTask, status: 'failed' }} />)
+    const bar = container.querySelector('div[style*="width"]') as HTMLElement
+    expect(bar.className).toContain('--color-ember-500')
+    expect(bar.className).not.toContain('bg-red')
+  })
+
   test('renders cancel button when onCancel provided and task is running', () => {
     const onCancel = vi.fn()
     render(<TaskProgressBar task={baseTask} onCancel={onCancel} />)
