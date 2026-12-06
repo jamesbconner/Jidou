@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **Links to filtered views.** Files (`?status=`), Shows (`?tab=`), Tasks (`?status=`) and Settings (`?tab=`) open already filtered from a URL query parameter; unknown values are ignored. Tasks gains a **Filter by status** control, and `GET /api/tasks` and `GET /api/tasks/count` accept an optional `status` (an unknown value is a 400). This is groundwork for the Dashboard's "Needs attention" links.
 - **Resolve several files at once.** The Resolve dialog now offers to assign the chosen show to every other unmatched file with the same parsed name, with a reviewable list and a count on the confirm button. Files are assigned one at a time; any that fail are listed with the reason. `GET /api/files` gains a `parsed_show_name` filter (case-insensitive, surrounding whitespace ignored; blank is a 422).
 
 ### Changed
