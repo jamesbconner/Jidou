@@ -5,6 +5,7 @@ import { MetadataRefreshSchedule } from './MetadataRefreshSchedule'
 import { ScheduleRow } from './ScheduleRow'
 import type { useAdminHealth, useAdminCache, useFlushCache } from '@/hooks/useAdmin'
 import type { ConnectionService, useConnectionTest } from '@/hooks/useSettingsActions'
+import { formatDuration } from '@/utils/formatDuration'
 import type { AppConfig, ConnectionTestResult, ServiceHealth } from '@/types/api'
 
 /** Hook results owned by Settings so their state survives tab switches (as it did before the split). */
@@ -130,7 +131,7 @@ export function ServicesTab({
         {cacheStats && (
           <>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {cacheStats.count} / {cacheStats.maxsize} entries · TTL {cacheStats.ttl_seconds}s
+              {cacheStats.count} / {cacheStats.maxsize} entries · TTL {formatDuration(cacheStats.ttl_seconds)}
             </p>
             {cacheStats.entries.length > 0 && (
               <details className="text-xs">

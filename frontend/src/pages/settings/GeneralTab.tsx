@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { Card } from '@/components/ui/Card'
+import { formatDuration } from '@/utils/formatDuration'
 import type { AppConfig } from '@/types/api'
 import { ConfigRow, PathRow } from './rows'
 
@@ -51,7 +52,7 @@ export function GeneralTab({ config }: { config: AppConfig }) {
         <ConfigRow label="API key" value={config.tmdb_api_key_set ? 'Set ✓' : 'Not set ✗'} />
         <ConfigRow label="Base URL" value={config.tmdb_base_url} />
         <ConfigRow label="Rate limit" value={`${config.tmdb_rate_limit_per_second} req/s`} />
-        <ConfigRow label="Cache TTL" value={`${config.tmdb_cache_ttl}s`} />
+        <ConfigRow label="Cache TTL" value={formatDuration(config.tmdb_cache_ttl)} />
       </Card>
 
       <Card padding="md" className="space-y-2">
@@ -59,7 +60,7 @@ export function GeneralTab({ config }: { config: AppConfig }) {
         <ConfigRow label="Provider" value={config.llm_provider} />
         <ConfigRow label="Model" value={config.llm_model || 'Not configured'} />
         <ConfigRow label="Host" value={config.llm_base_url ?? 'Default'} />
-        <ConfigRow label="Cache TTL" value={`${config.llm_cache_ttl}s`} />
+        <ConfigRow label="Cache TTL" value={formatDuration(config.llm_cache_ttl)} />
       </Card>
 
       <Card padding="md" className="space-y-2">
