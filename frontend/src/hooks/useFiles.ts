@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { showKeys } from '@/hooks/useShows'
@@ -268,4 +269,82 @@ export function useTmdbSuggestions(fileId: number | null) {
     enabled: fileId != null,
     staleTime: 5 * 60 * 1000,
   })
+}
+
+/** A file in an assignment run that the server refused. */
+export interface AssignFailure {
+  id: number
+  filename: string
+  message: string
+}
+
+/** Result of an assignment run: how many files were assigned and which were not. */
+export interface AssignOutcome {
+  assigned: number
+  total: number
+  failures: AssignFailure[]
+}
+
+export interface AssignRequest {
+  /** The file being resolved. */
+  file: FileRead
+  /** The payload for `file`: a library `show_id`, or the TMDB payload that may create the show. */
+  payload: FileMatchRequest
+  /** Further files to assign to the same show afterwards. */
+  others: FileRead[]
+}
+
+/**
+ * Assigns one show to a file and then to further files, one request at a time.
+ *
+ * The first file is sent with `payload` exactly as given, so a TMDB pick
+ * creates the show once. Every other file is then sent `{ show_id }` using the
+ * id returned by the first call. A failure on the first file rejects and
+ * attempts nothing else; a failure on a later file is recorded and the rest
+ * continue. Caches are invalidated once, after the last call.
+ *
+ * @returns `assign` to start a run, plus `progress` (null when idle) and `isRunning`.
+ */
+export function useAssignFilesToShow() {
+  const qc = useQueryClient()
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+
+  const assign = useCallback(
+    async ({ file, payload, others }: AssignRequest): Promise<AssignOutcome> => {
+      const total = 1 + others.length
+      setProgress({ done: 0, total })
+      try {
+        const first = await api.post<FileRead>(`/files/${file.id}/match`, payload)
+        const showId = first.show_id ?? payload.show_id
+        const failures: AssignFailure[] = []
+        let assigned = 1
+        setProgress({ done: 1, total })
+        try {
+          for (const [index, other] of others.entries()) {
+            try {
+              // An empty body would reset the file for auto re-match, so never send one.
+              if (showId == null) throw new Error('The match response did not include a show id')
+              await api.post<FileRead>(`/files/${other.id}/match`, { show_id: showId })
+              assigned += 1
+            } catch (error) {
+              failures.push({
+                id: other.id,
+                filename: other.original_filename,
+                message: error instanceof Error ? error.message : 'Match failed',
+              })
+            }
+            setProgress({ done: index + 2, total })
+          }
+        } finally {
+          await invalidateShowsAndFiles(qc)
+        }
+        return { assigned, total, failures }
+      } finally {
+        setProgress(null)
+      }
+    },
+    [qc],
+  )
+
+  return { assign, progress, isRunning: progress !== null }
 }
