@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useTasks, useTaskCount, useActiveTasks, useTask, useTaskDetail, useTaskDetailCache, useTriggerTask, useCancelTask, useDeleteTask } from '@/hooks/useTasks'
 import { useTaskProgress } from '@/hooks/useTaskProgress'
+import { useInitialUrlChoice } from '@/hooks/useInitialUrlChoice'
 import { TaskProgressBar } from '@/components/TaskProgressBar'
 import { TaskEventLog } from '@/components/TaskEventLog'
 import { Pagination } from '@/components/Pagination'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
-import type { TaskList, TaskType } from '@/types/api'
+import type { TaskList, TaskStatus, TaskType } from '@/types/api'
 import { taskTypeLabel } from '@/utils/taskTypeLabel'
 
 function LiveTask({ taskId }: { taskId: number }) {
@@ -61,6 +62,9 @@ const TASK_DESCRIPTIONS: Record<TaskType, string> = {
   refresh_show_metadata: 'Refetches TMDB status, next/last episode and ratings for a capped batch of the stalest or most suspect shows. Runs on a schedule; user-managed fields are never changed.',
 }
 
+/** Every task status the filter offers, in lifecycle order. */
+export const TASK_STATUSES: readonly TaskStatus[] = ['pending', 'running', 'completed', 'failed', 'cancelled']
+
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 // 'seed' and 'backfill_show_metadata' are intentionally excluded — both are
 // one-time maintenance operations triggered from Settings, not here.
@@ -75,6 +79,9 @@ export default function Tasks() {
   const [dryRun, setDryRun] = useState(false)
 
   const [filterType, setFilterType] = useState<TaskType | ''>('')
+  // A `?status=` link (for example from the Dashboard) picks the starting status filter.
+  const urlStatus = useInitialUrlChoice('status', TASK_STATUSES)
+  const [filterStatus, setFilterStatus] = useState<TaskStatus | ''>(urlStatus ?? '')
   const [pageSize, setPageSize] = useState(20)
   const [maxRecords, setMaxRecords] = useState<number | null>(200)
   const [page, setPage] = useState(0)
@@ -85,10 +92,15 @@ export default function Tasks() {
   const effectiveLimit = maxRecords !== null
     ? Math.max(0, Math.min(pageSize, maxRecords - offset))
     : pageSize
-  const params = { limit: effectiveLimit, offset, taskType: filterType || undefined }
+  const params = {
+    limit: effectiveLimit,
+    offset,
+    taskType: filterType || undefined,
+    status: filterStatus || undefined,
+  }
 
   const { data: tasks = [], isLoading } = useTasks(params)
-  const { data: countData } = useTaskCount(filterType || undefined)
+  const { data: countData } = useTaskCount(filterType || undefined, filterStatus || undefined)
   const total = countData?.total
   const effectiveTotal = total !== undefined
     ? (maxRecords !== null ? Math.min(total, maxRecords) : total)
@@ -108,6 +120,11 @@ export default function Tasks() {
 
   function handleFilterChange(type: TaskType | '') {
     setFilterType(type)
+    setPage(0)
+  }
+
+  function handleStatusChange(status: TaskStatus | '') {
+    setFilterStatus(status)
     setPage(0)
   }
 
@@ -166,8 +183,9 @@ export default function Tasks() {
       {/* List controls */}
       <div className="flex items-center gap-4 flex-wrap">
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mr-2">Filter by type</label>
+          <label htmlFor="tasks-filter-type" className="text-xs text-gray-500 dark:text-gray-400 mr-2">Filter by type</label>
           <select
+            id="tasks-filter-type"
             value={filterType}
             onChange={(e) => handleFilterChange(e.target.value as TaskType | '')}
             className="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-100"
@@ -178,8 +196,23 @@ export default function Tasks() {
           </select>
         </div>
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mr-2">Per page</label>
+          <label htmlFor="tasks-filter-status" className="text-xs text-gray-500 dark:text-gray-400 mr-2">Filter by status</label>
           <select
+            id="tasks-filter-status"
+            value={filterStatus}
+            onChange={(e) => handleStatusChange(e.target.value as TaskStatus | '')}
+            className="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-100"
+          >
+            <option value="">All statuses</option>
+            {TASK_STATUSES.map((st) => (
+              <option key={st} value={st}>{st}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="tasks-page-size" className="text-xs text-gray-500 dark:text-gray-400 mr-2">Per page</label>
+          <select
+            id="tasks-page-size"
             value={pageSize}
             onChange={(e) => handlePageSizeChange(Number(e.target.value))}
             className="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-100"
@@ -190,8 +223,9 @@ export default function Tasks() {
           </select>
         </div>
         <div>
-          <label className="text-xs text-gray-500 dark:text-gray-400 mr-2">Max records</label>
+          <label htmlFor="tasks-max-records" className="text-xs text-gray-500 dark:text-gray-400 mr-2">Max records</label>
           <select
+            id="tasks-max-records"
             value={maxRecords === null ? 'all' : String(maxRecords)}
             onChange={(e) => handleMaxRecordsChange(e.target.value)}
             className="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800 dark:text-gray-100"
@@ -209,6 +243,7 @@ export default function Tasks() {
               : `${total} task${total !== 1 ? 's' : ''}`
           )}
           {filterType ? ` · ${filterType}` : ''}
+          {filterStatus ? ` · ${filterStatus}` : ''}
         </span>
       </div>
 

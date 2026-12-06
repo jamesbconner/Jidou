@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createElement } from 'react'
+import { MemoryRouter } from 'react-router'
 import Tasks from '@/pages/Tasks'
 import type { TaskList } from '@/types/api'
 
@@ -20,10 +21,14 @@ function makeTask(id: number): TaskList {
   }
 }
 
-function makeWrapper() {
+function makeWrapper(entry = '/tasks') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: React.ReactNode }) =>
-    createElement(QueryClientProvider, { client: qc }, children)
+    createElement(
+      QueryClientProvider,
+      { client: qc },
+      createElement(MemoryRouter, { initialEntries: [entry] }, children),
+    )
 }
 
 // vi.spyOn(globalThis, 'fetch') triggers a worker crash on Node >=22.1.x
@@ -85,7 +90,7 @@ describe('Tasks page — Max records control', () => {
 
     // Selects in DOM order: task type (trigger form), filter by type, per
     // page, max records — no htmlFor/id association, so index into comboboxes.
-    const maxRecordsSelect = screen.getAllByRole('combobox')[3] as HTMLSelectElement
+    const maxRecordsSelect = screen.getByLabelText('Max records') as HTMLSelectElement
     fireEvent.change(maxRecordsSelect, { target: { value: '5' } })
 
     // With maxRecords=5 the fetched page must be truncated to 5, not 20.
@@ -107,7 +112,7 @@ describe('Tasks page — Max records control', () => {
     render(<Tasks />, { wrapper: makeWrapper() })
 
     await waitFor(() => expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0))
-    const maxRecordsSelect = screen.getAllByRole('combobox')[3] as HTMLSelectElement
+    const maxRecordsSelect = screen.getByLabelText('Max records') as HTMLSelectElement
     fireEvent.change(maxRecordsSelect, { target: { value: '5' } })
 
     await waitFor(() => {
@@ -125,5 +130,81 @@ describe('Tasks page — trigger panel', () => {
     const values = Array.from(typeSelect.options).map((o) => o.value)
     expect(values).toContain('refresh_show_metadata')
     expect(within(typeSelect).getByRole('option', { name: 'Refresh Show Metadata' })).toBeInTheDocument()
+  })
+})
+
+describe('Tasks page: status filter', () => {
+  const STATUSES = ['pending', 'running', 'completed', 'failed', 'cancelled']
+
+  function lastUrl(kind: 'list' | 'count'): URL {
+    const calls = vi
+      .mocked(fetch)
+      .mock.calls.map((c) => String(c[0]))
+      .filter((u) => (kind === 'count' ? u.includes('/tasks/count') : u.includes('/tasks?') && !u.includes('active_only')))
+    return new URL(calls[calls.length - 1], 'http://localhost')
+  }
+
+  test('offers every task status plus "All statuses"', async () => {
+    mockTasks(1)
+    render(<Tasks />, { wrapper: makeWrapper() })
+
+    const select = (await screen.findByLabelText('Filter by status')) as HTMLSelectElement
+    const options = within(select).getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['All statuses', ...STATUSES])
+    expect(select.value).toBe('')
+  })
+
+  test('?status=failed selects it and filters both the list and the count', async () => {
+    mockTasks(3)
+    render(<Tasks />, { wrapper: makeWrapper('/tasks?status=failed') })
+
+    const select = (await screen.findByLabelText('Filter by status')) as HTMLSelectElement
+    expect(select.value).toBe('failed')
+    await waitFor(() => expect(lastUrl('count').searchParams.get('status')).toBe('failed'))
+    expect(lastUrl('list').searchParams.get('status')).toBe('failed')
+  })
+
+  test('an unknown ?status= is ignored', async () => {
+    mockTasks(3)
+    render(<Tasks />, { wrapper: makeWrapper('/tasks?status=bogus') })
+
+    const select = (await screen.findByLabelText('Filter by status')) as HTMLSelectElement
+    expect(select.value).toBe('')
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0))
+    expect(lastUrl('list').searchParams.has('status')).toBe(false)
+    expect(lastUrl('count').searchParams.has('status')).toBe(false)
+  })
+
+  test('status and type filters combine in both requests', async () => {
+    mockTasks(3)
+    render(<Tasks />, { wrapper: makeWrapper('/tasks?status=failed') })
+    await screen.findByLabelText('Filter by status')
+
+    fireEvent.change(screen.getByLabelText('Filter by type'), { target: { value: 'sync' } })
+
+    await waitFor(() => expect(lastUrl('count').searchParams.get('task_type')).toBe('sync'))
+    expect(lastUrl('count').searchParams.get('status')).toBe('failed')
+    expect(lastUrl('list').searchParams.get('task_type')).toBe('sync')
+    expect(lastUrl('list').searchParams.get('status')).toBe('failed')
+  })
+
+  test('choosing a status returns to the first page', async () => {
+    mockTasks(50)
+    render(<Tasks />, { wrapper: makeWrapper() })
+    await screen.findByLabelText('Filter by status')
+    fireEvent.click(await screen.findByTitle('Last page'))
+    await waitFor(() => expect(Number(lastUrl('list').searchParams.get('offset'))).toBeGreaterThan(0))
+
+    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'failed' } })
+
+    await waitFor(() => expect(lastUrl('list').searchParams.get('status')).toBe('failed'))
+    expect(lastUrl('list').searchParams.get('offset')).toBe('0')
+  })
+
+  test('the summary line names the active status', async () => {
+    mockTasks(3)
+    render(<Tasks />, { wrapper: makeWrapper('/tasks?status=failed') })
+
+    expect(await screen.findByText(/3 tasks · failed/)).toBeInTheDocument()
   })
 })
