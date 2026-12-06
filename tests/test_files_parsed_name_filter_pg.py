@@ -87,3 +87,18 @@ async def test_pg_parsed_show_name_matches_case_and_whitespace_only(session: Asy
 
     assert sorted(r.original_filename for r in rows) == ["a.mkv", "b.mkv"]
     assert total == "2"
+
+
+async def test_pg_parsed_show_name_honors_limit_offset_and_total(session: AsyncSession) -> None:
+    """Paging applies after the filter, and the total counts every match."""
+    session.add_all(
+        [_file(f"{n}.mkv", "Harbor Lights", FileStatus.UNMATCHED) for n in "abc"]
+        + [_file("z.mkv", "Other Show", FileStatus.UNMATCHED)]
+    )
+    await session.flush()
+
+    rows, total = await _list(session, parsed_show_name="harbor lights", limit=1, offset=1)
+
+    assert len(rows) == 1
+    assert rows[0].parsed_show_name == "Harbor Lights"
+    assert total == "3"

@@ -176,7 +176,10 @@ export function ResolveFileModal({ file, onClose }: Props) {
           <SearchControls
             mode={searchMode}
             onSearchById={() => setById(true)}
-            onBackToSuggestions={() => setById(false)}
+            onBackToSuggestions={() => {
+              setById(false)
+              setSearchQuery('')
+            }}
             query={searchQuery}
             onQueryChange={setSearchQuery}
             tmdbIdQuery={tmdbIdQuery}

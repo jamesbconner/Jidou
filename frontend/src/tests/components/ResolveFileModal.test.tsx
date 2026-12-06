@@ -255,6 +255,20 @@ describe('ResolveFileModal always-visible search', () => {
     expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('')
   })
 
+  test('back to suggestions from TMDB-ID search lands on the suggestions, not a stale text search', async () => {
+    mockApi({ suggestions: [tmdbSuggestion], tmdbSearch: found })
+    renderModal()
+    fireEvent.change(await screen.findByPlaceholderText('Search TMDB...'), { target: { value: 'Fo' } })
+    await screen.findByRole('button', { name: /Found Show/ })
+    fireEvent.click(screen.getByRole('button', { name: 'search by TMDB ID' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'back to suggestions' }))
+
+    expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('')
+    expect(await screen.findByRole('button', { name: /Example Show/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Found Show/ })).not.toBeInTheDocument()
+  })
+
   test("shows the file's error message in the file info", async () => {
     mockApi({})
     renderModal({
