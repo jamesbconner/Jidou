@@ -99,7 +99,7 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -459,7 +459,7 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -643,7 +643,7 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -834,7 +834,7 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -1045,7 +1045,7 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -1484,7 +1484,7 @@ exports[`RSS characterization > stored filter: disabled > dom 1`] = `
 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -1842,7 +1842,7 @@ exports[`RSS characterization > stored filter: inactive > dom 1`] = `
 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -2223,7 +2223,7 @@ exports[`RSS characterization > stored filter: stub > dom 1`] = `
 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>
@@ -2330,7 +2330,7 @@ exports[`RSS characterization > stored filter: unlinked > dom 1`] = `
 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-900">
 <td class="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
-<span title="Not in the server's config yet. Publish to give it a key.">
+<span title="Not in the server's config yet. Turn on In config, then Publish, to give it a key.">
 <span class="badge bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</span>
 </span>
 </td>

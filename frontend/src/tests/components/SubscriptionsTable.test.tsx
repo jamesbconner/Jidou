@@ -82,6 +82,19 @@ describe('SubscriptionsTable wording', () => {
     expect(within(rowOf('Keyed Live')).queryByText('not published')).not.toBeInTheDocument()
   })
 
+  test('the not-published tooltip only promises a key when the subscription is in the config', () => {
+    render(<SubscriptionsTable subs={subs} feeds={[]} />, { wrapper: wrapper() })
+
+    // In config: publishing gives it a key.
+    const inConfig = within(rowOf('Stub Enabled Paused')).getByText('not published').closest('[title]')
+    expect(inConfig).toHaveAttribute('title', "Not in the server's config yet. Publish to give it a key.")
+
+    // Left out of the config: Publish would not give it one, so the tooltip says what to do first.
+    const leftOut = within(rowOf('Stub Not Enabled')).getByText('not published').closest('[title]')
+    expect(leftOut?.getAttribute('title')).toMatch(/Turn on In config/)
+    expect(leftOut?.getAttribute('title')).not.toBe("Not in the server's config yet. Publish to give it a key.")
+  })
+
   test.each([
     ['Keyed Live', 'live'],
     ['Keyed Paused', 'paused'],

@@ -84,7 +84,13 @@ export function SubscriptionsTable({ subs, feeds }: { subs: RssSubscriptionRead[
                 <tr key={sub.id} className="hover:bg-gray-50 dark:hover:bg-gray-900">
                   <td className="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">
                     {sub.remote_key ?? (
-                      <span title="Not in the server's config yet. Publish to give it a key.">
+                      <span
+                        title={
+                          sub.enabled_in_config
+                            ? "Not in the server's config yet. Publish to give it a key."
+                            : "Not in the server's config yet. Turn on In config, then Publish, to give it a key."
+                        }
+                      >
                         <Badge color="bg-yellow-100 text-yellow-700 dark:bg-yellow-950/40 dark:text-yellow-300">not published</Badge>
                       </span>
                     )}
