@@ -244,9 +244,9 @@ Replaces every `Episode` row for the show with the chosen grouping's episodes. P
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/tasks` | List background tasks |
+| GET | `/api/tasks` | List background tasks. Optional filters: `task_type`, `active_only`, and `status` (`pending`, `running`, `completed`, `failed`, `cancelled`; an unknown value is a 400) |
 | GET | `/api/tasks/{id}` | Get task status and progress |
-| GET | `/api/tasks/count` | Count of tasks by status |
+| GET | `/api/tasks/count` | Count of tasks, with the same `task_type`, `active_only` and `status` filters as the list |
 | POST | `/api/tasks/trigger` | Launch a background task |
 | POST | `/api/tasks/{id}/cancel` | Cancel a pending or running task |
 | DELETE | `/api/tasks/{id}` | Delete a completed, failed, or cancelled task (400s a pending/running one — cancel first) |

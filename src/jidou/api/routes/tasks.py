@@ -18,16 +18,48 @@ from jidou.workers.celery_app import celery_app
 router = APIRouter(tags=["tasks"])
 
 
+def _parse_status(status: str | None) -> TaskStatus | None:
+    """Validate an optional ``status`` query value.
+
+    Args:
+        status: Raw query value, or ``None`` when the filter is not used.
+
+    Returns:
+        The matching :class:`TaskStatus`, or ``None`` when no filter was given.
+
+    Raises:
+        HTTPException: 400 listing the valid statuses when *status* is unknown.
+    """
+    if status is None:
+        return None
+    try:
+        return TaskStatus(status)
+    except ValueError:
+        valid = [s.value for s in TaskStatus]
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid status {status!r}. Must be one of: {valid}",
+        ) from None
+
+
 @router.get("/tasks/count")
 async def count_tasks(
     task_type: str | None = Query(default=None),
     active_only: bool = False,
+    status: str | None = Query(default=None),
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> dict[str, int]:
-    """Return total number of tasks, optionally filtered by task_type or active status."""
+    """Return total number of tasks, optionally filtered by type, active flag or status.
+
+    Raises:
+        HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
+    """
+    parsed_status = _parse_status(status)
     stmt = select(func.count()).select_from(BackgroundTask)
     if task_type is not None:
         stmt = stmt.where(BackgroundTask.task_type == task_type)
+    if parsed_status is not None:
+        stmt = stmt.where(BackgroundTask.status == parsed_status)
     if active_only:
         stmt = stmt.where(BackgroundTask.status.in_(ACTIVE_TASK_STATUSES))
     total = (await db_session.execute(stmt)).scalar_one()
@@ -40,12 +72,20 @@ async def list_tasks(
     offset: int = 0,
     task_type: str | None = Query(default=None),
     active_only: bool = False,
+    status: str | None = Query(default=None),
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> list[BackgroundTask]:
-    """List background tasks, optionally filtered by task_type or active status."""
+    """List background tasks, optionally filtered by type, active flag or status.
+
+    Raises:
+        HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
+    """
+    parsed_status = _parse_status(status)
     stmt = select(BackgroundTask).order_by(BackgroundTask.created_at.desc())
     if task_type is not None:
         stmt = stmt.where(BackgroundTask.task_type == task_type)
+    if parsed_status is not None:
+        stmt = stmt.where(BackgroundTask.status == parsed_status)
     if active_only:
         stmt = stmt.where(BackgroundTask.status.in_(ACTIVE_TASK_STATUSES))
     stmt = stmt.offset(offset).limit(limit)
