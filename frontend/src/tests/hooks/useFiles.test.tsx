@@ -63,6 +63,17 @@ describe('useFiles parsedShowName', () => {
     expect(requestedUrl()).not.toContain('parsed_show_name')
   })
 
+  test('makes no request while disabled', async () => {
+    const { result } = renderHook(
+      () => useFiles({ status: 'unmatched', parsedShowName: 'X', limit: 200, offset: 0 }, { enabled: false }),
+      { wrapper: makeWrapper() },
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(result.current.fetchStatus).toBe('idle')
+  })
+
   test('different parsed names use different cache entries', async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(mockResponse([{ id: 1 }], 1))

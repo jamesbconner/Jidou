@@ -39,7 +39,7 @@ export interface FilesPage {
   total: number
 }
 
-export function useFiles(params: FilesListParams) {
+export function useFiles(params: FilesListParams, options: { enabled?: boolean } = {}) {
   const {
     status,
     limit,
@@ -60,6 +60,7 @@ export function useFiles(params: FilesListParams) {
   return useQuery({
     queryKey: fileKeys.list(params),
     queryFn: () => api.getWithTotal<FileRead[]>(`/files?${qs}`),
+    enabled: options.enabled ?? true,
   })
 }
 

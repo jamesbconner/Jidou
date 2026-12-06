@@ -251,16 +251,35 @@ export function MatchError({ error }: { error: unknown }) {
   )
 }
 
+/** Title bar of the dialog with its close button. */
+export function ResolveHeader({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="px-5 py-4 border-b border-zinc-700 flex items-center justify-between">
+      <h2 id="resolve-file-title" className="text-sm font-semibold text-zinc-100">Resolve unmatched file</h2>
+      <button onClick={onClose} aria-label="Close dialog" className="text-zinc-400 hover:text-zinc-200 text-lg leading-none">✕</button>
+    </div>
+  )
+}
+
 /** Reset / Cancel / Confirm footer. */
 export function ResolveFooter({
   pending,
   canConfirm,
+  confirmLabel,
+  pendingLabel,
+  closeDisabled,
   onReset,
   onClose,
   onConfirm,
 }: {
   pending: boolean
   canConfirm: boolean
+  /** Confirm button text when idle, e.g. "Confirm match for 3 files". */
+  confirmLabel: string
+  /** Confirm button text while a request or sequence runs. */
+  pendingLabel: string
+  /** True while closing must be blocked (a multi-file sequence is running). */
+  closeDisabled: boolean
   onReset: () => void
   onClose: () => void
   onConfirm: () => void
@@ -275,11 +294,11 @@ export function ResolveFooter({
         Reset for auto re-match
       </button>
       <div className="flex gap-2">
-        <Button onClick={onClose} variant="secondary" tone="dark" size="sm">
+        <Button onClick={onClose} disabled={closeDisabled} variant="secondary" tone="dark" size="sm">
           Cancel
         </Button>
         <Button onClick={onConfirm} disabled={!canConfirm} variant="primary" tone="dark" size="sm">
-          {pending ? 'Matching…' : 'Confirm match'}
+          {pending ? pendingLabel : confirmLabel}
         </Button>
       </div>
     </div>

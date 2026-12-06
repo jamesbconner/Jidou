@@ -136,12 +136,14 @@ describe('ResolveFileModal characterization: suggestions mode', () => {
     renderModal()
     await screen.findByRole('button', { name: /Brand New Show/ })
     await screen.findByText('Example Show (2019)')
-    await waitFor(() => expect(log.length).toBe(4))
+    await waitFor(() => expect(log.length).toBe(5))
     expect(log).toEqual([
       'GET /api/config',
       'GET /api/files/100/tmdb-suggestions',
       'GET /api/shows/search?query=Example%20Show&limit=6',
       'GET /api/shows/index',
+      // Other unmatched files with the same parsed name (the similar-files offer).
+      'GET /api/files?status=unmatched&parsed_show_name=Example+Show&limit=200&offset=0',
     ])
     expect(dom()).toMatchSnapshot()
   })
