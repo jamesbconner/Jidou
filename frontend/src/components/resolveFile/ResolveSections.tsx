@@ -42,6 +42,9 @@ export function FileInfo({ file }: { file: FileRead }) {
           <div className="text-xs text-zinc-300">{file.parsed_show_name}</div>
         </>
       )}
+      {file.error_message && (
+        <div className="text-xs text-red-400 mt-1 break-words">{file.error_message}</div>
+      )}
     </div>
   )
 }
@@ -109,7 +112,6 @@ export function LocalMatches({
 
 interface SearchControlsProps {
   mode: SearchMode
-  onRefine: () => void
   onSearchById: () => void
   onBackToSuggestions: () => void
   query: string
@@ -123,7 +125,6 @@ interface SearchControlsProps {
 /** Mode switch links plus the title or TMDB-id input for the active mode. */
 export function SearchControls({
   mode,
-  onRefine,
   onSearchById,
   onBackToSuggestions,
   query,
@@ -137,31 +138,23 @@ export function SearchControls({
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <label className="text-xs text-zinc-400">Search TMDB</label>
-        {mode === 'suggestions' ? (
-          <>
-            <button
-              onClick={onRefine}
-              className="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]"
-            >
-              refine search
-            </button>
-            <button
-              onClick={onSearchById}
-              className="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]"
-            >
-              search by TMDB ID
-            </button>
-          </>
-        ) : (
+        {mode === 'tmdb_id' ? (
           <button
             onClick={onBackToSuggestions}
             className="text-xs text-zinc-500 hover:text-zinc-300"
           >
             back to suggestions
           </button>
+        ) : (
+          <button
+            onClick={onSearchById}
+            className="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]"
+          >
+            search by TMDB ID
+          </button>
         )}
       </div>
-      {mode === 'title' && (
+      {mode !== 'tmdb_id' && (
         <input
           type="text"
           value={query}

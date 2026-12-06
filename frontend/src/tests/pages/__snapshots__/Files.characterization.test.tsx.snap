@@ -1572,9 +1572,9 @@ exports[`Files characterization > row actions open their modals > resolve modal 
 <div class="space-y-2">
 <div class="flex items-center gap-2">
 <label class="text-xs text-zinc-400">Search TMDB</label>
-<button class="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]">refine search</button>
 <button class="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]">search by TMDB ID</button>
 </div>
+<input placeholder="Search TMDB..." class="w-full bg-zinc-800 border border-zinc-600 rounded px-3 py-1.5 text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-[var(--color-ocean-500)]" type="text" value="">
 </div>
 <div class="space-y-2">
 <div class="text-xs text-zinc-500 py-2">Loading suggestions…</div>

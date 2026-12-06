@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createElement } from 'react'
 import {
+  deriveSearchMode,
   useResolveCandidates,
   type SearchMode,
 } from '@/components/resolveFile/useResolveCandidates'
@@ -165,5 +166,19 @@ describe('useResolveCandidates', () => {
     renderCandidates({ mode: 'title', query: 'A', tmdbId: null })
     await new Promise((r) => setTimeout(r, 400))
     expect(log).toEqual([])
+  })
+})
+
+describe('deriveSearchMode', () => {
+  test.each([
+    [false, '', 'suggestions'],
+    [false, 'A', 'suggestions'],
+    [false, ' A ', 'suggestions'],
+    [false, 'Ab', 'title'],
+    [false, '  Ab ', 'title'],
+    [true, 'Ab', 'tmdb_id'],
+    [true, '', 'tmdb_id'],
+  ] as const)('byId=%s query=%j -> %s', (byId, query, expected) => {
+    expect(deriveSearchMode(byId, query)).toBe(expected)
   })
 })

@@ -5,6 +5,22 @@ import type { TmdbSuggestion, ShowSearchResult } from '@/types/api'
 
 export type SearchMode = 'suggestions' | 'title' | 'tmdb_id'
 
+/**
+ * The search mode implied by the dialog's controls.
+ *
+ * Only the TMDB-ID switch is an explicit choice; text search is entered by
+ * typing, so a box with fewer than two non-space characters stays on the
+ * suggestions.
+ *
+ * @param byId Whether the "search by TMDB ID" switch is on.
+ * @param query Current text of the search box.
+ * @returns The mode that decides which request runs.
+ */
+export function deriveSearchMode(byId: boolean, query: string): SearchMode {
+  if (byId) return 'tmdb_id'
+  return query.trim().length >= 2 ? 'title' : 'suggestions'
+}
+
 /** One selectable match for the file: a TMDB result or a show already in the library. */
 export interface Candidate {
   key: string

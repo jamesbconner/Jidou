@@ -276,20 +276,20 @@ describe('ResolveFileModal characterization: confirm form', () => {
   })
 })
 
-describe('ResolveFileModal characterization: title (refine) mode', () => {
+describe('ResolveFileModal characterization: title search (always-visible box)', () => {
   const found = [
     { id: 11, name: 'Found Show', media_type: 'tv', overview: 'o', poster_path: null, first_air_date: '2020-01-01', vote_average: 1 },
     { id: 12, title: 'Found Movie', media_type: 'movie', overview: 'o', poster_path: '/m.jpg', release_date: '2021-02-02', vote_average: 1 },
     { id: 13, name: 'A Person', media_type: 'person', overview: '', poster_path: null, vote_average: 0 },
   ]
 
-  test('refine seeds the query, searches after the debounce, filters non-tv/movie, and drops suggestions', async () => {
+  test('typing searches after the debounce, filters non-tv/movie, and drops suggestions', async () => {
     const log = mockApi({ suggestions: [suggestion(900, 'Stale Suggestion')], search: found })
     renderModal()
     await screen.findByRole('button', { name: /Stale Suggestion/ })
 
-    fireEvent.click(screen.getByRole('button', { name: 'refine search' }))
-    expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('Example Show')
+    expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('')
+    fireEvent.change(screen.getByPlaceholderText('Search TMDB...'), { target: { value: 'Example Show' } })
     expect(await screen.findByRole('button', { name: /Found Show/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Found Movie/ })).toBeInTheDocument()
     expect(screen.queryByText('A Person')).not.toBeInTheDocument()
@@ -305,11 +305,11 @@ describe('ResolveFileModal characterization: title (refine) mode', () => {
   test('rapid typing debounces to a single request for the final value; <2 chars sends none', async () => {
     const log = mockApi({ search: found })
     renderModal()
-    fireEvent.click(await screen.findByRole('button', { name: 'refine search' }))
+    const input = await screen.findByPlaceholderText('Search TMDB...')
+    fireEvent.change(input, { target: { value: 'Example Show' } })
     await screen.findByRole('button', { name: /Found Show/ })
     log.length = 0
 
-    const input = screen.getByPlaceholderText('Search TMDB...')
     fireEvent.change(input, { target: { value: 'Ab' } })
     await sleep(100)
     fireEvent.change(input, { target: { value: 'Abc' } })
@@ -324,22 +324,22 @@ describe('ResolveFileModal characterization: title (refine) mode', () => {
     log.length = 0
     fireEvent.change(input, { target: { value: 'A' } })
     await sleep(450)
-    expect(log).toEqual([])
+    // Back in suggestions mode: no TMDB request of any kind (suggestions are
+    // cached); only the local library search for the parsed name may re-run.
+    expect(log.filter((l) => l.includes('tmdb'))).toEqual([])
     expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('A')
   })
 
-  test('back to suggestions restores the suggestion grid and refine re-seeds the parsed name', async () => {
+  test('clearing the box restores the suggestion grid and the box stays visible and empty', async () => {
     mockApi({ suggestions: [suggestion(900, 'Stale Suggestion')], search: found })
     renderModal()
-    fireEvent.click(await screen.findByRole('button', { name: 'refine search' }))
-    fireEvent.change(screen.getByPlaceholderText('Search TMDB...'), { target: { value: 'Something Else' } })
-    fireEvent.click(screen.getByRole('button', { name: 'back to suggestions' }))
+    const input = await screen.findByPlaceholderText('Search TMDB...')
+    fireEvent.change(input, { target: { value: 'Something Else' } })
+    await screen.findByRole('button', { name: /Found Show/ })
+    fireEvent.change(input, { target: { value: '' } })
     expect(await screen.findByRole('button', { name: /Stale Suggestion/ })).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('Search TMDB...')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('')
     expect(dom()).toMatchSnapshot()
-
-    fireEvent.click(screen.getByRole('button', { name: 'refine search' }))
-    expect(screen.getByPlaceholderText('Search TMDB...')).toHaveValue('Example Show')
   })
 
   test('a selection made in one mode survives switching modes', async () => {
@@ -347,7 +347,7 @@ describe('ResolveFileModal characterization: title (refine) mode', () => {
     renderModal()
     fireEvent.click(await screen.findByRole('button', { name: /Brand New Show/ }))
     fireEvent.change(await screen.findByPlaceholderText('Show Name'), { target: { value: 'Kept Edit' } })
-    fireEvent.click(screen.getByRole('button', { name: 'refine search' }))
+    fireEvent.change(screen.getByPlaceholderText('Search TMDB...'), { target: { value: 'Example Show' } })
     await screen.findByRole('button', { name: /Found Show/ })
     expect(screen.getByPlaceholderText('Show Name')).toHaveValue('Kept Edit')
     expect(screen.getByText('Selected: Brand New Show (2019)')).toBeInTheDocument()

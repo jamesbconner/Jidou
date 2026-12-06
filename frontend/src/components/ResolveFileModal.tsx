@@ -6,8 +6,8 @@ import { Modal } from '@/components/ui/Modal'
 import { CandidateList } from '@/components/resolveFile/CandidateList'
 import { ResolveConfirm } from '@/components/resolveFile/ResolveConfirm'
 import {
+  deriveSearchMode,
   useResolveCandidates,
-  type SearchMode,
 } from '@/components/resolveFile/useResolveCandidates'
 import { year } from '@/components/resolveFile/year'
 import {
@@ -33,8 +33,10 @@ export function ResolveFileModal({ file, onClose }: Props) {
   const [selectedLocal, setSelectedLocal] = useState<ShowSearchResult | null>(null)
   const [contentType, setContentType] = useState<ContentType>('anime')
   const [folderName, setFolderName] = useState('')
-  const [searchQuery, setSearchQuery] = useState(file.parsed_show_name ?? '')
-  const [searchMode, setSearchMode] = useState<SearchMode>('suggestions')
+  const [searchQuery, setSearchQuery] = useState('')
+  // Only the TMDB-ID switch is explicit; text search is entered by typing, so
+  // the effective mode below is derived from the box instead of a second flag.
+  const [byId, setById] = useState(false)
   const [tmdbIdQuery, setTmdbIdQuery] = useState('')
   const [tmdbIdMediaType, setTmdbIdMediaType] = useState<'tv' | 'movie'>('tv')
 
@@ -44,6 +46,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
   // "Green Green" surfaces "Green Acres", "Green Lantern", …), so a direct
   // TMDB-ID lookup is offered as a precise alternative.
   const parsedTmdbId = parseTmdbId(tmdbIdQuery)
+  const searchMode = deriveSearchMode(byId, searchQuery)
 
   const {
     candidates,
@@ -152,12 +155,8 @@ export function ResolveFileModal({ file, onClose }: Props) {
 
           <SearchControls
             mode={searchMode}
-            onRefine={() => {
-              setSearchMode('title')
-              setSearchQuery(file.parsed_show_name ?? '')
-            }}
-            onSearchById={() => setSearchMode('tmdb_id')}
-            onBackToSuggestions={() => setSearchMode('suggestions')}
+            onSearchById={() => setById(true)}
+            onBackToSuggestions={() => setById(false)}
             query={searchQuery}
             onQueryChange={setSearchQuery}
             tmdbIdQuery={tmdbIdQuery}
