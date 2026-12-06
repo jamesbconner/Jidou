@@ -42,6 +42,12 @@ interface Args {
 }
 
 interface Result {
+  /**
+   * The mode whose results are being returned. It equals the requested mode
+   * except that `title` stays `suggestions` until the debounced query is long
+   * enough, so results never go blank while the debounce runs.
+   */
+  mode: SearchMode
   /** TMDB candidates for the active mode (empty while loading or on error). */
   candidates: Candidate[]
   isLoading: boolean
@@ -68,15 +74,19 @@ export function useResolveCandidates({
   parsedName,
 }: Args): Result {
   const debouncedQuery = useDebounce(query, 300)
+  // The live box can say "title" up to 300 ms before the debounced text is ready;
+  // until then keep the suggestions (already cached) instead of an empty grid.
+  const activeMode: SearchMode =
+    mode === 'title' && debouncedQuery.trim().length < 2 ? 'suggestions' : mode
 
   const {
     data: suggestions,
     isFetching: suggestionsLoading,
     error: suggestionsError,
-  } = useTmdbSuggestions(mode === 'suggestions' ? fileId : null)
+  } = useTmdbSuggestions(activeMode === 'suggestions' ? fileId : null)
 
   const { data: searchResults, isFetching: searchLoading } = useTmdbSearch(
-    mode === 'title' && query.length >= 2 ? debouncedQuery : '',
+    activeMode === 'title' ? debouncedQuery : '',
     'multi',
   )
 
@@ -84,19 +94,13 @@ export function useResolveCandidates({
     data: tmdbIdResult,
     isFetching: tmdbIdLoading,
     error: tmdbIdError,
-  } = useTmdbDetails(mode === 'tmdb_id' ? tmdbId : null, tmdbMediaType)
+  } = useTmdbDetails(activeMode === 'tmdb_id' ? tmdbId : null, tmdbMediaType)
 
   // Local library candidates: the parsed name in suggestions mode, the typed
   // query in refine mode. Gated on the live input (not just the debounced
   // value) so switching modes never replays a stale query.
   const localQuery =
-    mode === 'title'
-      ? query.trim().length >= 2
-        ? debouncedQuery
-        : ''
-      : mode === 'suggestions'
-        ? parsedName
-        : ''
+    activeMode === 'title' ? debouncedQuery : activeMode === 'suggestions' ? parsedName : ''
   const { data: localResults = [], isFetching: localLoading } = useLocalShowSearch(localQuery, 6)
 
   // Build TMDB suggestion shape from raw TMDB search results (which use TmdbResult shape)
@@ -128,21 +132,27 @@ export function useResolveCandidates({
     : []
 
   const displayResults =
-    mode === 'title'
+    activeMode === 'title'
       ? searchAsSuggestions
-      : mode === 'tmdb_id'
+      : activeMode === 'tmdb_id'
         ? tmdbIdAsSuggestions
         : (suggestions?.results ?? [])
 
   return {
+    mode: activeMode,
     candidates: displayResults.map((tmdb) => ({
       key: `${tmdb.tmdb_id}-${tmdb.media_type}`,
       source: 'tmdb',
       tmdb,
     })),
     isLoading:
-      mode === 'title' ? searchLoading : mode === 'tmdb_id' ? tmdbIdLoading : suggestionsLoading,
-    error: mode === 'suggestions' ? suggestionsError : mode === 'tmdb_id' ? tmdbIdError : null,
+      activeMode === 'title'
+        ? searchLoading
+        : activeMode === 'tmdb_id'
+          ? tmdbIdLoading
+          : suggestionsLoading,
+    error:
+      activeMode === 'suggestions' ? suggestionsError : activeMode === 'tmdb_id' ? tmdbIdError : null,
     localCandidates: localResults.map((local) => ({
       key: String(local.id),
       source: 'local',

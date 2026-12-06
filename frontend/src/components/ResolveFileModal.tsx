@@ -20,6 +20,7 @@ import {
   MatchError,
   ResolveFooter,
   ResolveHeader,
+  canConfirmMatch,
   SearchControls,
   parseTmdbId,
   type ExistingShow,
@@ -53,6 +54,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
   const searchMode = deriveSearchMode(byId, searchQuery)
 
   const {
+    mode: activeMode,
     candidates,
     isLoading,
     error: candidatesError,
@@ -101,9 +103,11 @@ export function ResolveFileModal({ file, onClose }: Props) {
   const existing: ExistingShow | null = selectedLocal ?? libraryMatch
   const selectedTitle = selectedLocal?.title ?? selected?.title ?? null
   const selectedYear = year(selectedLocal?.release_date ?? selected?.first_air_date)
-  const canConfirm =
-    !submit.pending &&
-    (existing ? Boolean(existing.local_path) : Boolean(selected && folderName.trim() && config))
+  const canConfirm = canConfirmMatch(
+    submit.pending || similar.isLoading,
+    existing,
+    Boolean(selected && folderName.trim() && config),
+  )
 
   function handleConfirm() {
     if (existing) {
@@ -190,7 +194,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
 
           {/* TMDB results grid */}
           <CandidateList
-            mode={searchMode}
+            mode={activeMode}
             candidates={candidates}
             isLoading={isLoading}
             error={candidatesError}

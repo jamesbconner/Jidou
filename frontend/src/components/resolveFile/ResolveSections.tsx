@@ -251,6 +251,20 @@ export function MatchError({ error }: { error: unknown }) {
   )
 }
 
+/**
+ * Whether the Confirm button may be pressed.
+ *
+ * @param busy A request or sequence is running, or the similar-files list is
+ *   still loading (confirming then would skip files not yet listed).
+ * @param existing The library show the file would be assigned to, if any.
+ * @param canCreate For a TMDB pick that is not in the library: a result is
+ *   selected, the folder name is filled in, and the config has loaded.
+ */
+export function canConfirmMatch(busy: boolean, existing: ExistingShow | null, canCreate: boolean): boolean {
+  if (busy) return false
+  return existing ? Boolean(existing.local_path) : canCreate
+}
+
 /** Title bar of the dialog with its close button. */
 export function ResolveHeader({ onClose }: { onClose: () => void }) {
   return (

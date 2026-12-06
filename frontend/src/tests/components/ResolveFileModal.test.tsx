@@ -229,6 +229,18 @@ describe('ResolveFileModal always-visible search', () => {
     expect(screen.queryByRole('button', { name: /Example Show/ })).not.toBeInTheDocument()
   })
 
+  test('keeps showing the suggestions until the typed search is ready', async () => {
+    mockApi({ suggestions: [tmdbSuggestion], tmdbSearch: found })
+    renderModal()
+    await screen.findByRole('button', { name: /Example Show/ })
+
+    fireEvent.change(screen.getByPlaceholderText('Search TMDB...'), { target: { value: 'Fo' } })
+
+    // No empty gap while the debounce runs.
+    expect(screen.getByRole('button', { name: /Example Show/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Found Show/ })).toBeInTheDocument()
+  })
+
   test('clearing the box returns to the suggestions', async () => {
     mockApi({ suggestions: [tmdbSuggestion], tmdbSearch: found })
     renderModal()
@@ -297,12 +309,23 @@ describe('ResolveFileModal similar files', () => {
     failMatch?: Record<number, { status: number; detail: string }>
     /** Hold match responses for files other than the current one until released. */
     hold?: boolean
+    /** Hold the similar-files list response until `releaseFiles` is called. */
+    holdFiles?: boolean
   }
 
-  function mockSimilarApi({ others = [], total, local = [], failMatch = {}, hold = false }: SimilarRoutes) {
+  function mockSimilarApi({
+    others = [],
+    total,
+    local = [],
+    failMatch = {},
+    hold = false,
+    holdFiles = false,
+  }: SimilarRoutes) {
     const matches: { id: number; body: Record<string, unknown> }[] = []
     let release: () => void = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
+    let releaseFiles: () => void = () => {}
+    const filesGate = new Promise<void>((resolve) => (releaseFiles = resolve))
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const url = String(input)
       const match = url.match(/^\/api\/files\/(\d+)\/match$/)
@@ -315,6 +338,7 @@ describe('ResolveFileModal similar files', () => {
         return mockResponse({ id, show_id: 42 })
       }
       if (url.startsWith('/api/files?')) {
+        if (holdFiles) await filesGate
         // The route returns the current file too: it is unmatched with the same parsed name.
         return mockResponse([unmatchedFile, ...others], 200, total ?? others.length + 1)
       }
@@ -326,7 +350,7 @@ describe('ResolveFileModal similar files', () => {
       }
       return mockResponse([])
     })
-    return { matches, release: () => release() }
+    return { matches, release: () => release(), releaseFiles: () => releaseFiles() }
   }
 
   async function pickBrandNew() {
@@ -368,6 +392,21 @@ describe('ResolveFileModal similar files', () => {
     await waitFor(() => expect(filesRequests()).toHaveLength(1))
     expect(screen.queryByText(/Also assign/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm match' })).toBeInTheDocument()
+  })
+
+  test('cannot confirm until the similar files have loaded, so none are silently skipped', async () => {
+    const { matches, releaseFiles } = mockSimilarApi({ others: [similar(101)], holdFiles: true })
+    renderModal()
+    await pickBrandNew()
+    expect(screen.getByRole('button', { name: 'Confirm match' })).toBeDisabled()
+
+    releaseFiles()
+
+    await screen.findByText(/Also assign 1 other file/)
+    const confirm = screen.getByRole('button', { name: 'Confirm match for 2 files' })
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(matches.map((m) => m.id)).toEqual([100, 101]))
   })
 
   test('lists the other files and counts them in the confirm label', async () => {

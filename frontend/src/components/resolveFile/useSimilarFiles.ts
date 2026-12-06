@@ -16,6 +16,8 @@ interface SimilarFiles {
   checkedIds: ReadonlySet<number>
   setChecked: (next: ReadonlySet<number>) => void
   checkedFiles: FileRead[]
+  /** True while the list is being fetched; confirming then would skip files not yet listed. */
+  isLoading: boolean
 }
 
 /**
@@ -27,7 +29,7 @@ interface SimilarFiles {
 export function useSimilarFiles(file: FileRead): SimilarFiles {
   const parsedName = file.parsed_show_name?.trim() ?? ''
   const enabled = file.status === 'unmatched' && parsedName !== ''
-  const { data } = useFiles(
+  const { data, isLoading } = useFiles(
     { status: 'unmatched', parsedShowName: parsedName, limit: SIMILAR_FILES_LIMIT, offset: 0 },
     { enabled },
   )
@@ -45,5 +47,6 @@ export function useSimilarFiles(file: FileRead): SimilarFiles {
     checkedIds,
     setChecked: (next) => setUnchecked(new Set(files.filter((f) => !next.has(f.id)).map((f) => f.id))),
     checkedFiles: files.filter((f) => checkedIds.has(f.id)),
+    isLoading,
   }
 }
