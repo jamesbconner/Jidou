@@ -43,4 +43,34 @@ describe('useLocalStorageState', () => {
     )
     expect(result.current[0]).toEqual({ sort: 'release', limit: 12 })
   })
+
+  describe('override', () => {
+    test('is applied over the stored value, keeping the other stored fields', () => {
+      window.localStorage.setItem('test.key', JSON.stringify({ a: 1, b: 2 }))
+      const { result } = renderHook(() => useLocalStorageState('test.key', { a: 0, b: 0 }, { a: 9 }))
+      expect(result.current[0]).toEqual({ a: 9, b: 2 })
+    })
+
+    test('is applied over the default when nothing is stored', () => {
+      const { result } = renderHook(() => useLocalStorageState('test.key', { a: 0, b: 0 }, { b: 7 }))
+      expect(result.current[0]).toEqual({ a: 0, b: 7 })
+    })
+
+    test('is not written to storage until the next set', () => {
+      window.localStorage.setItem('test.key', JSON.stringify({ a: 1, b: 2 }))
+      const { result } = renderHook(() => useLocalStorageState('test.key', { a: 0, b: 0 }, { a: 9 }))
+      expect(JSON.parse(window.localStorage.getItem('test.key')!)).toEqual({ a: 1, b: 2 })
+
+      act(() => {
+        result.current[1]({ ...result.current[0], b: 5 })
+      })
+      expect(JSON.parse(window.localStorage.getItem('test.key')!)).toEqual({ a: 9, b: 5 })
+    })
+
+    test('does not change behavior when omitted or undefined', () => {
+      window.localStorage.setItem('test.key', JSON.stringify({ a: 1, b: 2 }))
+      const { result } = renderHook(() => useLocalStorageState('test.key', { a: 0, b: 0 }, undefined))
+      expect(result.current[0]).toEqual({ a: 1, b: 2 })
+    })
+  })
 })
