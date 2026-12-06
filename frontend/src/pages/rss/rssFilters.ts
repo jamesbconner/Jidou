@@ -4,7 +4,7 @@ export interface RssFilterState {
   nameSearch: string
   enabledFilter: 'all' | 'enabled' | 'disabled'
   activeFilter: 'all' | 'active' | 'inactive'
-  // 'stub' = no remote key yet (the "stub" badge); 'keyed' = has a key.
+  // 'stub' = no remote key yet (shown as "not published"); 'keyed' = has a key.
   keyFilter: 'all' | 'stub' | 'keyed'
   feedFilter: number | 'unlinked' | 'all'
 }

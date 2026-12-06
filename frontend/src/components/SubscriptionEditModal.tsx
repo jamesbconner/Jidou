@@ -318,14 +318,14 @@ export function SubscriptionEditModal({
               <div className="flex flex-col gap-2 justify-end pb-1">
                 <label
                   className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer"
-                  title="Included in the published YaRSS2 config. Stubs are excluded until explicitly enabled."
+                  title="Included in the published YaRSS2 config when you Publish."
                 >
                   <input type="checkbox" checked={draft.enabled_in_config} onChange={(e) => set('enabled_in_config', e.target.checked)} className="rounded" />
-                  Enabled in config
+                  In config
                 </label>
                 <label
                   className={`flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 ${isStub ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                  title={isStub ? 'Stubs are always inactive until promoted to a real subscription.' : 'Jidou controls this flag. Active subscriptions are treated as live by the downloader.'}
+                  title={isStub ? 'Not in the config yet. Turn on In config to include it in the next publish.' : 'Jidou controls this flag. A live subscription is treated as live by the downloader; one that is not published yet goes live once it is published.'}
                 >
                   <input
                     type="checkbox"
@@ -334,12 +334,12 @@ export function SubscriptionEditModal({
                     disabled={isStub}
                     className="rounded"
                   />
-                  Active
+                  Live in downloader
                 </label>
               </div>
               <div>
                 <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Remote Key</p>
-                <p className="text-sm font-mono text-gray-900 dark:text-gray-100">{sub.remote_key ?? <span className="text-yellow-600 dark:text-yellow-400">new (stub)</span>}</p>
+                <p className="text-sm font-mono text-gray-900 dark:text-gray-100">{sub.remote_key ?? <span className="text-yellow-600 dark:text-yellow-400">not published yet</span>}</p>
                 <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-2 mb-1">Last Match</p>
                 <p className="text-sm text-gray-600 dark:text-gray-300">{sub.last_match ?? '—'}</p>
               </div>

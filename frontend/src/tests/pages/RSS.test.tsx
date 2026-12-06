@@ -110,11 +110,13 @@ describe('RSS page — key (stub) filter', () => {
     })
   }
 
-  test('"Stub" shows only subscriptions without a remote key; "Has key" the rest', async () => {
+  test('"Not published" shows only subscriptions without a remote key; "Has key" the rest', async () => {
     mockSubs()
     render(<RSS />, { wrapper: makeWrapper() })
     await screen.findByText('Beta Stub')
     const keySelect = screen.getByLabelText('Key filter')
+    expect(screen.getByRole('option', { name: 'Not published (no key)' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Stub/ })).not.toBeInTheDocument()
 
     fireEvent.change(keySelect, { target: { value: 'stub' } })
     expect(screen.getByText('Beta Stub')).toBeInTheDocument()
