@@ -1,7 +1,10 @@
+/// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+// Read from disk: vitest blanks CSS imports (including ?raw), and the app
+// tsconfig has no Node types, hence the reference above.
 const css = readFileSync(path.resolve(import.meta.dirname, '../../index.css'), 'utf8')
 
 describe('index.css', () => {
