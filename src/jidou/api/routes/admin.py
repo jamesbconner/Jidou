@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import Date, and_, cast, func, or_, select, text
+from sqlalchemy import Date, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou import __version__
@@ -18,6 +18,7 @@ from jidou.models.show import Show
 from jidou.models.task import BackgroundTask
 from jidou.models.watchlist import WatchlistEntry
 from jidou.schemas.admin_schema import StatsResponse
+from jidou.services.data_quality import count_show_data_quality
 from jidou.services.health_probes import ProbeFailedError, ping_redis, run_probe
 from jidou.workers.celery_app import celery_app
 
@@ -41,20 +42,6 @@ async def get_stats(
         Labelled counts for the dashboard stat cards.
     """
     now = datetime.now(UTC)
-
-    # Correlated subqueries for per-show aggregates used in DQ checks.
-    ep_count_sq = (
-        select(func.count(Episode.id))
-        .where(Episode.show_id == Show.id)
-        .correlate(Show)
-        .scalar_subquery()
-    )
-    file_count_sq = (
-        select(func.count(DownloadedFile.id))
-        .where(DownloadedFile.show_id == Show.id)
-        .correlate(Show)
-        .scalar_subquery()
-    )
 
     episodes_tracked = await db_session.scalar(
         select(func.count()).select_from(Episode).where(Episode.file_tracked.is_(True))
@@ -87,39 +74,7 @@ async def get_stats(
     watchlist = await db_session.scalar(select(func.count()).select_from(WatchlistEntry))
     background_tasks = await db_session.scalar(select(func.count()).select_from(BackgroundTask))
 
-    # Data quality counts — mirrors the checks in the frontend DQ tab.
-    dq_no_path = await db_session.scalar(
-        select(func.count()).select_from(Show).where(Show.local_path.is_(None))
-    )
-    dq_no_content_type = await db_session.scalar(
-        select(func.count()).select_from(Show).where(Show.content_type.is_(None))
-    )
-    dq_no_episodes = await db_session.scalar(
-        select(func.count()).select_from(Show).where(Show.media_type != "movie", ep_count_sq == 0)
-    )
-    dq_orphan = await db_session.scalar(
-        select(func.count())
-        .select_from(Show)
-        .where(
-            Show.media_type != "movie",
-            or_(Show.media_type == "tv", Show.content_type == "anime"),
-            ep_count_sq == 0,
-            file_count_sq == 0,
-        )
-    )
-    # Total unique shows with any DQ issue (union of the first three checks;
-    # orphan is a subset of no_episodes so it doesn't add new shows here).
-    dq_total = await db_session.scalar(
-        select(func.count())
-        .select_from(Show)
-        .where(
-            or_(
-                Show.local_path.is_(None),
-                Show.content_type.is_(None),
-                and_(Show.media_type != "movie", ep_count_sq == 0),
-            )
-        )
-    )
+    dq = await count_show_data_quality(db_session)
 
     return StatsResponse(
         shows=shows or 0,
@@ -131,11 +86,11 @@ async def get_stats(
         files_added_30d=files_added_30d or 0,
         watchlist=watchlist or 0,
         background_tasks=background_tasks or 0,
-        dq_total=dq_total or 0,
-        dq_no_path=dq_no_path or 0,
-        dq_no_content_type=dq_no_content_type or 0,
-        dq_no_episodes=dq_no_episodes or 0,
-        dq_orphan=dq_orphan or 0,
+        dq_total=dq.total,
+        dq_no_path=dq.no_path,
+        dq_no_content_type=dq.no_content_type,
+        dq_no_episodes=dq.no_episodes,
+        dq_orphan=dq.orphan,
     )
 
 
