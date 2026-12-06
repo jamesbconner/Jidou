@@ -141,6 +141,48 @@ describe('RSS page — key (stub) filter', () => {
   })
 })
 
+function publishRequests() {
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([u, init]) => String(u).includes('/rss/publish') && init?.method === 'POST')
+}
+
+describe('RSS page — publish asks for confirmation', () => {
+  test('clicking Publish to server opens a dialog and sends nothing yet', async () => {
+    mockRss()
+    render(<RSS />, { wrapper: makeWrapper() })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish to server' }))
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Publish to server?' })
+    expect(dialog).toHaveTextContent(/YaRSS2 config/)
+    expect(dialog).toHaveTextContent(/Deluge/)
+    expect(publishRequests()).toHaveLength(0)
+  })
+
+  test('Cancel closes the dialog without publishing', async () => {
+    mockRss()
+    render(<RSS />, { wrapper: makeWrapper() })
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish to server' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(publishRequests()).toHaveLength(0)
+  })
+
+  test('confirming publishes exactly once and closes the dialog', async () => {
+    mockRss()
+    render(<RSS />, { wrapper: makeWrapper() })
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish to server' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+
+    await waitFor(() => expect(publishRequests()).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+})
+
 describe('RSS page — dispatch/download failures surface inline errors', () => {
   test('a failed import dispatch shows an inline error, not silence', async () => {
     mockRss({ importStatus: 500 })
@@ -159,6 +201,7 @@ describe('RSS page — dispatch/download failures surface inline errors', () => 
     render(<RSS />, { wrapper: makeWrapper() })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Publish to server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }))
 
     await waitFor(() => {
       expect(screen.getByText(/Publish failed to start/)).toBeInTheDocument()

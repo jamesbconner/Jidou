@@ -183,6 +183,7 @@ describe('RSS characterization', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import from server' }))
     await screen.findByText(/Import:/)
     fireEvent.click(screen.getByRole('button', { name: 'Publish to server' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }))
     await screen.findByText(/Publish:/)
     await waitFor(() => expect(document.body.textContent).toContain('running — all done'))
     expect(domSnapshot()).toMatchSnapshot('dom')
@@ -195,6 +196,7 @@ describe('RSS characterization', () => {
     for (const name of ['Import from server', 'Publish to server', 'Download', 'Diff']) {
       fireEvent.click(screen.getByRole('button', { name }))
     }
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }))
     await screen.findByText(/Diff failed/)
     await screen.findByText(/Import failed to start/)
     await screen.findByText(/Publish failed to start/)

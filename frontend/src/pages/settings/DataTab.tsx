@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { useImportText, useExportDatabase, useImportDatabase } from '@/hooks/useData'
@@ -12,7 +13,7 @@ const IMPORT_MODE_OPTIONS: { value: ImportMode; label: string; description: stri
   {
     value: 'full',
     label: 'Full',
-    description: 'Create/find shows and match episodes in one pass (default). Each line' +
+    description: 'Create/find shows and match episodes in one pass (default). Each line ' +
       'should represent the full path of an episode file.',
   },
   {
@@ -172,12 +173,19 @@ function DatabaseExportSection() {
 function DatabaseImportSection() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [task, setTask] = useState<TaskRead | null>(null)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
   const { mutate, isPending, error } = useImportDatabase()
 
+  // Restoring upserts shows and episodes, so the chosen file is confirmed first.
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const file = fileRef.current?.files?.[0]
     if (!file) return
+    setPendingFile(file)
+  }
+
+  function restore(file: File) {
+    setPendingFile(null)
     setTask(null)
     mutate(file, { onSuccess: (t) => setTask(t) })
   }
@@ -213,6 +221,17 @@ function DatabaseImportSection() {
         {error && <p className="text-sm text-red-600 dark:text-red-400">{(error as Error).message}</p>}
         {task && <LiveImportTask task={task} />}
       </form>
+
+      {pendingFile && (
+        <ConfirmDialog
+          title="Restore from backup?"
+          description={`Restore from “${pendingFile.name}”? Shows and episodes in the backup are upserted by TMDB ID and can overwrite their current details. Existing local paths are kept when the backup has none.`}
+          confirmLabel="Restore backup"
+          danger
+          onConfirm={() => restore(pendingFile)}
+          onCancel={() => setPendingFile(null)}
+        />
+      )}
     </Card>
   )
 }
