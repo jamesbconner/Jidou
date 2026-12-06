@@ -1,16 +1,14 @@
 """API routes for admin operations: stats, cache, health."""
 
-import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import Date, cast, func, select, text
+from sqlalchemy import Date, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou import __version__
-from jidou.config import settings
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile
 from jidou.models.episode import Episode
@@ -19,8 +17,7 @@ from jidou.models.task import BackgroundTask
 from jidou.models.watchlist import WatchlistEntry
 from jidou.schemas.admin_schema import StatsResponse
 from jidou.services.data_quality import count_show_data_quality
-from jidou.services.health_probes import ProbeFailedError, ping_redis, run_probe
-from jidou.workers.celery_app import celery_app
+from jidou.services.system_health import run_internal_checks
 
 logger = logging.getLogger(__name__)
 
@@ -172,53 +169,6 @@ async def flush_cache() -> dict[str, Any]:
     return {"ok": True, "cleared": count}
 
 
-async def _read_alembic_version(db_session: AsyncSession) -> str | None:
-    """Return the applied alembic revision, or None if it can't be read.
-
-    Args:
-        db_session: DB session (injected).
-
-    Returns:
-        The revision id, or None when the lookup fails (the session is rolled back).
-    """
-    try:
-        result = await db_session.execute(text("SELECT version_num FROM alembic_version LIMIT 1"))
-        return result.scalar_one_or_none()
-    except Exception as exc:
-        logger.warning("Could not read alembic_version: %s", exc)
-        await db_session.rollback()
-        return None
-
-
-def _config_checks() -> dict[str, dict[str, Any]]:
-    """Presence-only checks for TMDB, SFTP and LLM configuration.
-
-    No network calls: TMDB is rate-limited, and live SFTP/LLM tests are available via
-    POST /config/test/*.
-
-    Returns:
-        Per-service result dicts keyed ``tmdb``, ``sftp``, ``llm``.
-    """
-    results: dict[str, dict[str, Any]] = {
-        "tmdb": {"ok": bool(settings.tmdb_api_key), "configured": bool(settings.tmdb_api_key)},
-        "sftp": {"ok": bool(settings.sftp_host), "configured": bool(settings.sftp_host)},
-    }
-    if not settings.tmdb_api_key:
-        results["tmdb"]["error"] = "TMDB_API_KEY not set"
-    if not settings.sftp_host:
-        results["sftp"]["error"] = "SFTP_HOST not set"
-    llm_configured = settings.llm_provider.lower() != "none" and bool(settings.llm_model)
-    results["llm"] = {"ok": True, "configured": llm_configured}
-    if llm_configured:
-        results["llm"]["provider"] = settings.llm_provider
-        results["llm"]["model"] = settings.llm_model
-    else:
-        results["llm"]["error"] = (
-            "LLM_MODEL not set" if settings.llm_provider.lower() != "none" else "not configured"
-        )
-    return results
-
-
 @router.get("/health")
 async def system_health(
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -237,31 +187,6 @@ async def system_health(
         Dictionary with an overall ``healthy`` flag, the running application
         ``version``, and per-service results.
     """
-
-    async def check_database() -> dict[str, Any]:
-        await db_session.execute(text("SELECT 1"))
-        # Surface the applied migration revision so a stale schema after a deploy
-        # is visible here instead of only showing up as a downstream 500.
-        return {"alembic_version": await _read_alembic_version(db_session)}
-
-    async def check_celery() -> dict[str, Any]:
-        # A reachable broker doesn't prove a worker is consuming; ping workers directly.
-        pong = await asyncio.to_thread(celery_app.control.inspect(timeout=2.0).ping)
-        if not pong:
-            raise ProbeFailedError("No Celery workers responded to ping")
-        return {"workers": list(pong.keys())}
-
-    redis_url = settings.redis_url
-    results: dict[str, Any] = {
-        "database": (await run_probe(check_database)).as_dict(),
-        # Redis is required, as in /api/health: unconfigured is a failure, not a skip.
-        "redis": (
-            (await run_probe(lambda: ping_redis(redis_url))).as_dict()
-            if redis_url
-            else {"ok": False, "configured": False, "error": "REDIS_URL not set"}
-        ),
-        "celery": (await run_probe(check_celery)).as_dict(),
-        **_config_checks(),
-    }
-    overall = all(v.get("ok") for v in results.values())
-    return {"healthy": overall, "version": __version__, "services": results}
+    services = await run_internal_checks(db_session)
+    overall = all(v.get("ok") for v in services.values())
+    return {"healthy": overall, "version": __version__, "services": services}

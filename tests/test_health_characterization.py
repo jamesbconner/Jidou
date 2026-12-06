@@ -81,9 +81,9 @@ def _get_admin(
     install(session)
     from_url = MagicMock(return_value=redis_client or _redis_mock())
     with (
-        patch("jidou.api.routes.admin.settings") as mock_settings,
+        patch("jidou.services.system_health.settings") as mock_settings,
         patch("redis.asyncio.from_url", from_url),
-        patch("jidou.api.routes.admin.celery_app", celery or _celery_mock({"w1@h": {}})),
+        patch("jidou.services.system_health.celery_app", celery or _celery_mock({"w1@h": {}})),
     ):
         _configure(mock_settings, **settings_overrides)
         response = TestClient(app).get(_ADMIN)
@@ -163,9 +163,9 @@ def test_admin_redis_client_creation_failure_reports_error(
 ) -> None:
     session_factory(_ok_session())
     with (
-        patch("jidou.api.routes.admin.settings") as mock_settings,
+        patch("jidou.services.system_health.settings") as mock_settings,
         patch("redis.asyncio.from_url", side_effect=OSError("cannot connect")),
-        patch("jidou.api.routes.admin.celery_app", _celery_mock({"w": {}})),
+        patch("jidou.services.system_health.celery_app", _celery_mock({"w": {}})),
     ):
         _configure(mock_settings)
         body = TestClient(app).get(_ADMIN).json()
