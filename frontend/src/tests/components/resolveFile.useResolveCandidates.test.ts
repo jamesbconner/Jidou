@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createElement } from 'react'
 import {
+  deriveSearchMode,
   useResolveCandidates,
   type SearchMode,
 } from '@/components/resolveFile/useResolveCandidates'
@@ -160,10 +161,42 @@ describe('useResolveCandidates', () => {
     expect(log.some((u) => u.includes('tmdb-suggestions'))).toBe(false)
   })
 
-  test('title mode with a one-character query makes no request', async () => {
+  test('title mode with a one-character query makes no TMDB search', async () => {
     const log = mockApi()
     renderCandidates({ mode: 'title', query: 'A', tmdbId: null })
     await new Promise((r) => setTimeout(r, 400))
-    expect(log).toEqual([])
+    expect(log.filter((u) => u.includes('/tmdb/search'))).toEqual([])
+  })
+
+  test('title mode keeps showing the suggestions until the debounced query settles', async () => {
+    const log = mockApi()
+    const { result, rerender } = renderCandidates({ mode: 'suggestions', query: '', tmdbId: null })
+    await waitFor(() => expect(result.current.candidates[0]?.tmdb?.title).toBe('Suggested Show'))
+    log.length = 0
+
+    rerender({ mode: 'title', query: 'Hit Show', tmdbId: null })
+
+    // The live box already says "title", but the debounced text is still empty:
+    // the suggestions stay, and nothing is searched for the stale value.
+    expect(result.current.mode).toBe('suggestions')
+    expect(result.current.candidates[0].tmdb?.title).toBe('Suggested Show')
+    expect(log.filter((u) => u.includes('/tmdb/search'))).toEqual([])
+
+    await waitFor(() => expect(result.current.mode).toBe('title'))
+    await waitFor(() => expect(result.current.candidates[0].tmdb?.title).toBe('Hit'))
+  })
+})
+
+describe('deriveSearchMode', () => {
+  test.each([
+    [false, '', 'suggestions'],
+    [false, 'A', 'suggestions'],
+    [false, ' A ', 'suggestions'],
+    [false, 'Ab', 'title'],
+    [false, '  Ab ', 'title'],
+    [true, 'Ab', 'tmdb_id'],
+    [true, '', 'tmdb_id'],
+  ] as const)('byId=%s query=%j -> %s', (byId, query, expected) => {
+    expect(deriveSearchMode(byId, query)).toBe(expected)
   })
 })

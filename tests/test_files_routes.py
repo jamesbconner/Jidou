@@ -1239,3 +1239,76 @@ def test_file_match_invalid_content_type_is_422_enum_error() -> None:
         assert error["type"] == "enum"
     finally:
         app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------------------------
+# GET /api/files?parsed_show_name=
+# ---------------------------------------------------------------------------
+
+
+def _capturing_session_override(executed: list[object]) -> "type[AsyncMock]":
+    """Session override that records every statement passed to ``execute``."""
+
+    async def _mock_session() -> AsyncMock:
+        session = AsyncMock()
+        result = MagicMock()
+        result.scalars.return_value.all.return_value = []
+
+        async def _execute(stmt: object, *args: object, **kwargs: object) -> MagicMock:
+            executed.append(stmt)
+            return result
+
+        session.execute = AsyncMock(side_effect=_execute)
+        session.scalar = AsyncMock(return_value=0)
+        yield session
+
+    return _mock_session  # type: ignore[return-value]
+
+
+def _compiled(stmt: object) -> str:
+    """Render a SQLAlchemy statement with literal values for assertions."""
+    return str(stmt.compile(compile_kwargs={"literal_binds": True}))  # type: ignore[attr-defined]
+
+
+def test_list_files_parsed_show_name_filter_is_case_insensitive_and_trimmed() -> None:
+    """The parsed name is compared as lower(trim(column)) to sanitize_alias(value)."""
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        response = TestClient(app).get("/api/files?parsed_show_name=%20Harbor%20Lights%20")
+        assert response.status_code == 200
+        sql = _compiled(executed[-1])
+        assert "lower(trim(downloaded_files.parsed_show_name))" in sql
+        assert "'harbor lights'" in sql
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_files_parsed_show_name_combines_with_status() -> None:
+    """The parsed-name predicate is ANDed with the status predicate."""
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        response = TestClient(app).get("/api/files?status=unmatched&parsed_show_name=Harbor")
+        assert response.status_code == 200
+        sql = _compiled(executed[-1])
+        assert "downloaded_files.status = 'unmatched'" in sql
+        assert "lower(trim(downloaded_files.parsed_show_name)) = 'harbor'" in sql
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_files_parsed_show_name_blank_is_422() -> None:
+    """A provided but blank parsed_show_name is rejected, not treated as no filter."""
+    from jidou.database import get_session
+
+    app.dependency_overrides[get_session] = _session_override(many=[])
+    try:
+        response = TestClient(app).get("/api/files?parsed_show_name=%20%20")
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides.clear()

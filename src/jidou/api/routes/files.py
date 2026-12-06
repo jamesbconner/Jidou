@@ -23,6 +23,7 @@ from jidou.schemas.file_schema import (
     VerifyPathsRequest,
     VerifyPathsResponse,
 )
+from jidou.services.alias_handling import sanitize_alias
 from jidou.services.file_relink import (
     EpisodeAlreadyTrackedError,
     EpisodeShowMismatchError,
@@ -46,6 +47,7 @@ async def list_files(
     search: str | None = None,
     show_ignored: bool = False,
     duplicates_only: bool = False,
+    parsed_show_name: str | None = None,
     limit: int = Query(default=50, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -61,6 +63,10 @@ async def list_files(
             provided — an explicit filter always wins.
         duplicates_only: Only return files flagged as duplicates of an
             earlier file for the same episode (``duplicate_of_file_id`` set).
+        parsed_show_name: Only return files whose parsed show name equals this
+            value, ignoring case and surrounding whitespace (the same
+            normalization used when a manual match stores the name as an
+            alias).
         limit: Maximum results to return (1-1000, default 50).
         offset: Number of results to skip for pagination.
         response: FastAPI response object used to set ``X-Total-Count`` header.
@@ -71,6 +77,7 @@ async def list_files(
 
     Raises:
         HTTPException: 400 if *status* is not a valid :class:`FileStatus`.
+        HTTPException: 422 if *parsed_show_name* is provided but blank.
     """
     filters = []
 
@@ -95,6 +102,12 @@ async def list_files(
 
     if duplicates_only:
         filters.append(DownloadedFile.duplicate_of_file_id.is_not(None))
+
+    if parsed_show_name is not None:
+        wanted = sanitize_alias(parsed_show_name)
+        if not wanted:
+            raise HTTPException(status_code=422, detail="parsed_show_name must not be blank")
+        filters.append(func.lower(func.trim(DownloadedFile.parsed_show_name)) == wanted)
 
     total = await db_session.scalar(
         select(func.count()).select_from(DownloadedFile).where(*filters)

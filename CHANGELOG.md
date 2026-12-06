@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **Resolve several files at once.** The Resolve dialog now offers to assign the chosen show to every other unmatched file with the same parsed name, with a reviewable list and a count on the confirm button. Files are assigned one at a time; any that fail are listed with the reason. `GET /api/files` gains a `parsed_show_name` filter (case-insensitive, surrounding whitespace ignored; blank is a 422).
+
+### Changed
+- **Resolve dialog search.** The "refine search" link is replaced by an always-visible, initially empty TMDB search box (it searches once two characters are typed), and the dialog shows the file's error message under its details.
+
 ## [0.4.19] — 2026-11-19
 
 Connection-test endpoints no longer leak exception details.

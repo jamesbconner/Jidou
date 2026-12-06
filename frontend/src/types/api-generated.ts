@@ -1477,6 +1477,10 @@ export interface paths {
          *             provided — an explicit filter always wins.
          *         duplicates_only: Only return files flagged as duplicates of an
          *             earlier file for the same episode (``duplicate_of_file_id`` set).
+         *         parsed_show_name: Only return files whose parsed show name equals this
+         *             value, ignoring case and surrounding whitespace (the same
+         *             normalization used when a manual match stores the name as an
+         *             alias).
          *         limit: Maximum results to return (1-1000, default 50).
          *         offset: Number of results to skip for pagination.
          *         response: FastAPI response object used to set ``X-Total-Count`` header.
@@ -1487,6 +1491,7 @@ export interface paths {
          *
          *     Raises:
          *         HTTPException: 400 if *status* is not a valid :class:`FileStatus`.
+         *         HTTPException: 422 if *parsed_show_name* is provided but blank.
          */
         get: operations["list_files_api_files_get"];
         put?: never;
@@ -7159,6 +7164,7 @@ export interface operations {
                 search?: string | null;
                 show_ignored?: boolean;
                 duplicates_only?: boolean;
+                parsed_show_name?: string | null;
                 limit?: number;
                 offset?: number;
             };

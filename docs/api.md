@@ -199,6 +199,7 @@ Replaces every `Episode` row for the show with the chosen grouping's episodes. P
 | `show_id` | int | Filter by show |
 | `search` | string | Substring match on `original_filename` |
 | `show_ignored` | bool | Include `ignored` files (excluded by default); only applies when `status` is unset |
+| `parsed_show_name` | string | Only files whose `parsed_show_name` equals this value, ignoring case and surrounding whitespace (the same normalization used for manual-match aliases). A blank value is a 422. |
 | `limit` | int | Max results (1–1000, default 50) |
 | `offset` | int | Pagination offset |
 

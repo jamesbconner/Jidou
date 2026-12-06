@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useConfig } from '@/hooks/useConfig'
-import { useRematchFile } from '@/hooks/useFiles'
 import { useLibraryIndex } from '@/hooks/useShows'
 import { Modal } from '@/components/ui/Modal'
+import { AssignResult } from '@/components/resolveFile/AssignResult'
 import { CandidateList } from '@/components/resolveFile/CandidateList'
 import { ResolveConfirm } from '@/components/resolveFile/ResolveConfirm'
+import { SimilarFilesOffer } from '@/components/resolveFile/SimilarFilesOffer'
+import { useResolveSubmit } from '@/components/resolveFile/useResolveSubmit'
+import { useSimilarFiles } from '@/components/resolveFile/useSimilarFiles'
 import {
+  deriveSearchMode,
   useResolveCandidates,
-  type SearchMode,
 } from '@/components/resolveFile/useResolveCandidates'
 import { year } from '@/components/resolveFile/year'
 import {
@@ -16,6 +19,8 @@ import {
   LocalMatches,
   MatchError,
   ResolveFooter,
+  ResolveHeader,
+  canConfirmMatch,
   SearchControls,
   parseTmdbId,
   type ExistingShow,
@@ -33,8 +38,10 @@ export function ResolveFileModal({ file, onClose }: Props) {
   const [selectedLocal, setSelectedLocal] = useState<ShowSearchResult | null>(null)
   const [contentType, setContentType] = useState<ContentType>('anime')
   const [folderName, setFolderName] = useState('')
-  const [searchQuery, setSearchQuery] = useState(file.parsed_show_name ?? '')
-  const [searchMode, setSearchMode] = useState<SearchMode>('suggestions')
+  const [searchQuery, setSearchQuery] = useState('')
+  // Only the TMDB-ID switch is explicit; text search is entered by typing, so
+  // the effective mode below is derived from the box instead of a second flag.
+  const [byId, setById] = useState(false)
   const [tmdbIdQuery, setTmdbIdQuery] = useState('')
   const [tmdbIdMediaType, setTmdbIdMediaType] = useState<'tv' | 'movie'>('tv')
 
@@ -44,8 +51,10 @@ export function ResolveFileModal({ file, onClose }: Props) {
   // "Green Green" surfaces "Green Acres", "Green Lantern", …), so a direct
   // TMDB-ID lookup is offered as a precise alternative.
   const parsedTmdbId = parseTmdbId(tmdbIdQuery)
+  const searchMode = deriveSearchMode(byId, searchQuery)
 
   const {
+    mode: activeMode,
     candidates,
     isLoading,
     error: candidatesError,
@@ -62,7 +71,10 @@ export function ResolveFileModal({ file, onClose }: Props) {
 
   const libraryIndex = useLibraryIndex()
 
-  const rematch = useRematchFile()
+  const similar = useSimilarFiles(file)
+  const submit = useResolveSubmit({ file, others: similar.checkedFiles, onDone: onClose })
+  // Closing is blocked while a multi-file sequence runs, so it is never abandoned half-sent.
+  const guardedClose = submit.close
 
   // Selecting a result: snap content type (movies -> 'movie', everything else
   // defaults to 'anime'), suggest a folder name, and reset folderEdited so
@@ -91,56 +103,71 @@ export function ResolveFileModal({ file, onClose }: Props) {
   const existing: ExistingShow | null = selectedLocal ?? libraryMatch
   const selectedTitle = selectedLocal?.title ?? selected?.title ?? null
   const selectedYear = year(selectedLocal?.release_date ?? selected?.first_air_date)
-  const canConfirm =
-    !rematch.isPending &&
-    (existing ? Boolean(existing.local_path) : Boolean(selected && folderName.trim() && config))
+  const canConfirm = canConfirmMatch(
+    submit.pending || similar.isLoading,
+    existing,
+    Boolean(selected && folderName.trim() && config),
+  )
 
   function handleConfirm() {
     if (existing) {
       if (!existing.local_path) return
-      rematch.mutate({ id: file.id, payload: { show_id: existing.id } }, { onSuccess: onClose })
+      submit.submit({ show_id: existing.id })
       return
     }
     if (!selected || !config) return
     const containerPath = folderName.trim()
       ? toContainerPath(contentType, folderName.trim(), config.media_paths)
       : undefined
-    rematch.mutate(
-      {
-        id: file.id,
-        payload: {
-          tmdb_id: selected.tmdb_id,
-          tmdb_media_type: (selected.media_type === 'tv' || selected.media_type === 'movie')
-            ? selected.media_type
-            : undefined,
-          local_path: containerPath,
-          content_type: contentType,
-        },
-      },
-      { onSuccess: onClose },
-    )
+    submit.submit({
+      tmdb_id: selected.tmdb_id,
+      tmdb_media_type: (selected.media_type === 'tv' || selected.media_type === 'movie')
+        ? selected.media_type
+        : undefined,
+      local_path: containerPath,
+      content_type: contentType,
+    })
   }
 
-  function handleReset() {
-    rematch.mutate({ id: file.id, payload: {} }, { onSuccess: onClose })
+  if (submit.outcome) {
+    return (
+      <Modal
+        onClose={onClose}
+        tone="dark"
+        maxWidth="2xl"
+        labelledBy="resolve-file-title"
+        className="overflow-hidden flex flex-col max-h-[90vh]"
+      >
+        <ResolveHeader onClose={onClose} />
+        <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5">
+          <FileInfo file={file} />
+          <AssignResult outcome={submit.outcome} onClose={onClose} />
+        </div>
+      </Modal>
+    )
   }
 
   return (
     <Modal
-      onClose={onClose}
+      onClose={guardedClose}
       tone="dark"
       maxWidth="2xl"
       labelledBy="resolve-file-title"
       className="overflow-hidden flex flex-col max-h-[90vh]"
     >
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-700 flex items-center justify-between">
-          <h2 id="resolve-file-title" className="text-sm font-semibold text-zinc-100">Resolve unmatched file</h2>
-          <button onClick={onClose} aria-label="Close dialog" className="text-zinc-400 hover:text-zinc-200 text-lg leading-none">✕</button>
-        </div>
+        <ResolveHeader onClose={guardedClose} />
 
         <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5">
           <FileInfo file={file} />
+
+          <SimilarFilesOffer
+            parsedName={similar.parsedName}
+            files={similar.files}
+            total={similar.total}
+            checkedIds={similar.checkedIds}
+            onChange={similar.setChecked}
+            disabled={submit.pending}
+          />
 
           <LocalMatches
             loading={localLoading}
@@ -152,12 +179,11 @@ export function ResolveFileModal({ file, onClose }: Props) {
 
           <SearchControls
             mode={searchMode}
-            onRefine={() => {
-              setSearchMode('title')
-              setSearchQuery(file.parsed_show_name ?? '')
+            onSearchById={() => setById(true)}
+            onBackToSuggestions={() => {
+              setById(false)
+              setSearchQuery('')
             }}
-            onSearchById={() => setSearchMode('tmdb_id')}
-            onBackToSuggestions={() => setSearchMode('suggestions')}
             query={searchQuery}
             onQueryChange={setSearchQuery}
             tmdbIdQuery={tmdbIdQuery}
@@ -168,7 +194,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
 
           {/* TMDB results grid */}
           <CandidateList
-            mode={searchMode}
+            mode={activeMode}
             candidates={candidates}
             isLoading={isLoading}
             error={candidatesError}
@@ -199,14 +225,17 @@ export function ResolveFileModal({ file, onClose }: Props) {
           )}
 
           {/* Error */}
-          {rematch.isError && <MatchError error={rematch.error} />}
+          {submit.error != null && <MatchError error={submit.error} />}
         </div>
 
         <ResolveFooter
-          pending={rematch.isPending}
+          pending={submit.pending}
           canConfirm={canConfirm}
-          onReset={handleReset}
-          onClose={onClose}
+          confirmLabel={submit.labels.confirm}
+          pendingLabel={submit.labels.pending}
+          closeDisabled={submit.running}
+          onReset={submit.reset}
+          onClose={guardedClose}
           onConfirm={handleConfirm}
         />
     </Modal>

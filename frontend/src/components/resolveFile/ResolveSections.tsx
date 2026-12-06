@@ -42,6 +42,9 @@ export function FileInfo({ file }: { file: FileRead }) {
           <div className="text-xs text-zinc-300">{file.parsed_show_name}</div>
         </>
       )}
+      {file.error_message && (
+        <div className="text-xs text-red-400 mt-1 break-words">{file.error_message}</div>
+      )}
     </div>
   )
 }
@@ -109,7 +112,6 @@ export function LocalMatches({
 
 interface SearchControlsProps {
   mode: SearchMode
-  onRefine: () => void
   onSearchById: () => void
   onBackToSuggestions: () => void
   query: string
@@ -123,7 +125,6 @@ interface SearchControlsProps {
 /** Mode switch links plus the title or TMDB-id input for the active mode. */
 export function SearchControls({
   mode,
-  onRefine,
   onSearchById,
   onBackToSuggestions,
   query,
@@ -137,31 +138,23 @@ export function SearchControls({
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <label className="text-xs text-zinc-400">Search TMDB</label>
-        {mode === 'suggestions' ? (
-          <>
-            <button
-              onClick={onRefine}
-              className="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]"
-            >
-              refine search
-            </button>
-            <button
-              onClick={onSearchById}
-              className="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]"
-            >
-              search by TMDB ID
-            </button>
-          </>
-        ) : (
+        {mode === 'tmdb_id' ? (
           <button
             onClick={onBackToSuggestions}
             className="text-xs text-zinc-500 hover:text-zinc-300"
           >
             back to suggestions
           </button>
+        ) : (
+          <button
+            onClick={onSearchById}
+            className="text-xs text-[var(--color-ocean-400)] hover:text-[var(--color-ocean-300)]"
+          >
+            search by TMDB ID
+          </button>
         )}
       </div>
-      {mode === 'title' && (
+      {mode !== 'tmdb_id' && (
         <input
           type="text"
           value={query}
@@ -258,16 +251,49 @@ export function MatchError({ error }: { error: unknown }) {
   )
 }
 
+/**
+ * Whether the Confirm button may be pressed.
+ *
+ * @param busy A request or sequence is running, or the similar-files list is
+ *   still loading (confirming then would skip files not yet listed).
+ * @param existing The library show the file would be assigned to, if any.
+ * @param canCreate For a TMDB pick that is not in the library: a result is
+ *   selected, the folder name is filled in, and the config has loaded.
+ */
+export function canConfirmMatch(busy: boolean, existing: ExistingShow | null, canCreate: boolean): boolean {
+  if (busy) return false
+  return existing ? Boolean(existing.local_path) : canCreate
+}
+
+/** Title bar of the dialog with its close button. */
+export function ResolveHeader({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="px-5 py-4 border-b border-zinc-700 flex items-center justify-between">
+      <h2 id="resolve-file-title" className="text-sm font-semibold text-zinc-100">Resolve unmatched file</h2>
+      <button onClick={onClose} aria-label="Close dialog" className="text-zinc-400 hover:text-zinc-200 text-lg leading-none">✕</button>
+    </div>
+  )
+}
+
 /** Reset / Cancel / Confirm footer. */
 export function ResolveFooter({
   pending,
   canConfirm,
+  confirmLabel,
+  pendingLabel,
+  closeDisabled,
   onReset,
   onClose,
   onConfirm,
 }: {
   pending: boolean
   canConfirm: boolean
+  /** Confirm button text when idle, e.g. "Confirm match for 3 files". */
+  confirmLabel: string
+  /** Confirm button text while a request or sequence runs. */
+  pendingLabel: string
+  /** True while closing must be blocked (a multi-file sequence is running). */
+  closeDisabled: boolean
   onReset: () => void
   onClose: () => void
   onConfirm: () => void
@@ -282,11 +308,11 @@ export function ResolveFooter({
         Reset for auto re-match
       </button>
       <div className="flex gap-2">
-        <Button onClick={onClose} variant="secondary" tone="dark" size="sm">
+        <Button onClick={onClose} disabled={closeDisabled} variant="secondary" tone="dark" size="sm">
           Cancel
         </Button>
         <Button onClick={onConfirm} disabled={!canConfirm} variant="primary" tone="dark" size="sm">
-          {pending ? 'Matching…' : 'Confirm match'}
+          {pending ? pendingLabel : confirmLabel}
         </Button>
       </div>
     </div>
