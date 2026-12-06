@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { useFiles } from '@/hooks/useFiles'
 import { FilesModals, FilesSummary, FilesTable } from '@/pages/files/FilesTable'
-import { FilesToolbar } from '@/pages/files/FilesToolbar'
+import { FILE_STATUSES, FilesToolbar } from '@/pages/files/FilesToolbar'
+import { useInitialUrlChoice } from '@/hooks/useInitialUrlChoice'
 import { useLocalStorageState } from '@/hooks/useLocalStorage'
 import type { FileRead, FileStatus } from '@/types/api'
 
@@ -40,9 +41,13 @@ export default function Files() {
 
   // Persisted so filter/pagination choices survive navigating away and back,
   // not just page reloads — mirrors the Shows page's filter persistence.
+  // A `?status=` link (for example from the Dashboard) wins over the stored status
+  // on first load, without erasing the other stored filters.
+  const urlStatus = useInitialUrlChoice('status', FILE_STATUSES)
   const [filters, setFilters] = useLocalStorageState<FilesFilterState>(
     'jidou:files-filters',
     DEFAULT_FILES_FILTERS,
+    urlStatus ? { status: urlStatus } : undefined,
   )
   const { status: statusFilter, pageSize, maxRecords, showIgnored, duplicatesOnly } = filters
   const setStatusFilter = (v: FileStatus | '') => setFilters({ ...filters, status: v })

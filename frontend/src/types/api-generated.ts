@@ -1861,7 +1861,10 @@ export interface paths {
         };
         /**
          * Count Tasks
-         * @description Return total number of tasks, optionally filtered by task_type or active status.
+         * @description Return total number of tasks, optionally filtered by type, active flag or status.
+         *
+         *     Raises:
+         *         HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
          */
         get: operations["count_tasks_api_tasks_count_get"];
         put?: never;
@@ -1881,7 +1884,10 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description List background tasks, optionally filtered by task_type or active status.
+         * @description List background tasks, optionally filtered by type, active flag or status.
+         *
+         *     Raises:
+         *         HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
          */
         get: operations["list_tasks_api_tasks_get"];
         put?: never;
@@ -7575,6 +7581,7 @@ export interface operations {
             query?: {
                 task_type?: string | null;
                 active_only?: boolean;
+                status?: string | null;
             };
             header?: {
                 "x-api-key"?: string | null;
@@ -7613,6 +7620,7 @@ export interface operations {
                 offset?: number;
                 task_type?: string | null;
                 active_only?: boolean;
+                status?: string | null;
             };
             header?: {
                 "x-api-key"?: string | null;

@@ -12304,7 +12304,7 @@
     },
     "/api/tasks": {
       "get": {
-        "description": "List background tasks, optionally filtered by task_type or active status.",
+        "description": "List background tasks, optionally filtered by type, active flag or status.\n\nRaises:\n    HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.",
         "operationId": "list_tasks_api_tasks_get",
         "parameters": [
           {
@@ -12351,6 +12351,22 @@
               "default": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
             }
           },
           {
@@ -12404,7 +12420,7 @@
     },
     "/api/tasks/count": {
       "get": {
-        "description": "Return total number of tasks, optionally filtered by task_type or active status.",
+        "description": "Return total number of tasks, optionally filtered by type, active flag or status.\n\nRaises:\n    HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.",
         "operationId": "count_tasks_api_tasks_count_get",
         "parameters": [
           {
@@ -12431,6 +12447,22 @@
               "default": false,
               "title": "Active Only",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
             }
           },
           {

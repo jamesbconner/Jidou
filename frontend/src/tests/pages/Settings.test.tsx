@@ -84,10 +84,14 @@ function makeHealth(overrides: Partial<HealthCheck> = {}): HealthCheck {
   }
 }
 
-function makeWrapper() {
+function makeWrapper(entry = '/settings') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: React.ReactNode }) =>
-    createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, children))
+    createElement(
+      QueryClientProvider,
+      { client: qc },
+      createElement(MemoryRouter, { initialEntries: [entry] }, children),
+    )
 }
 
 // vi.spyOn(globalThis, 'fetch') triggers a worker crash on Node >=22.1.x
@@ -483,5 +487,42 @@ describe('Settings page — Appearance (banner style)', () => {
         ([u, i]) => String(u).endsWith('/api/settings') && i?.method === 'PATCH',
       )
     expect(patchedSettings).toBe(false)
+  })
+})
+
+describe('Settings page: opens on ?tab=', () => {
+  test('?tab=services opens Services', async () => {
+    setupFetch()
+    render(createElement(Settings), { wrapper: makeWrapper('/settings?tab=services') })
+    expect(await screen.findByText('Click Refresh to check service health')).toBeInTheDocument()
+  })
+
+  test('?tab=features opens Features', async () => {
+    setupFetch()
+    render(createElement(Settings), { wrapper: makeWrapper('/settings?tab=features') })
+    expect(await screen.findByText('Recently added movies')).toBeInTheDocument()
+  })
+
+  test('?tab=data opens Data', async () => {
+    setupFetch()
+    render(createElement(Settings), { wrapper: makeWrapper('/settings?tab=data') })
+    expect(await screen.findByRole('heading', { name: 'Database Import' })).toBeInTheDocument()
+  })
+
+  test.each(['/settings', '/settings?tab=bogus', '/settings?tab=Services'])('%s opens General', async (entry) => {
+    setupFetch()
+    render(createElement(Settings), { wrapper: makeWrapper(entry) })
+    expect(await screen.findByText('Application')).toBeInTheDocument()
+    expect(screen.queryByText('Click Refresh to check service health')).not.toBeInTheDocument()
+  })
+
+  test('other tabs can still be opened afterwards', async () => {
+    setupFetch()
+    render(createElement(Settings), { wrapper: makeWrapper('/settings?tab=services') })
+    await screen.findByText('Click Refresh to check service health')
+
+    fireEvent.click(screen.getByRole('button', { name: 'General' }))
+
+    expect(await screen.findByText('Application')).toBeInTheDocument()
   })
 })

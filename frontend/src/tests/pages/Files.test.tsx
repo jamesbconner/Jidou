@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createElement } from 'react'
+import { createElement, useEffect } from 'react'
 import Files from '@/pages/Files'
 import type { FileRead } from '@/types/api'
 
@@ -33,12 +33,12 @@ function makeFile(overrides: Partial<FileRead> = {}): FileRead {
   } as FileRead
 }
 
-function makeWrapper() {
+function makeWrapper(entry = '/files') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: React.ReactNode }) =>
     createElement(
       MemoryRouter,
-      {},
+      { initialEntries: [entry] },
       createElement(QueryClientProvider, { client: qc }, children),
     )
 }
@@ -259,5 +259,87 @@ describe('Files page — duplicate files (D33)', () => {
     })
     const stored = JSON.parse(window.localStorage.getItem('jidou:files-filters') ?? '{}')
     expect(stored).toMatchObject({ duplicatesOnly: true })
+  })
+})
+
+describe('Files page: opens filtered from ?status=', () => {
+  function statusParam(): string | null {
+    return new URLSearchParams(lastFilesUrl().split('?')[1]).get('status')
+  }
+
+  test('?status=unmatched selects that status and requests it', async () => {
+    mockFiles(1)
+    render(<Files />, { wrapper: makeWrapper('/files?status=unmatched') })
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0))
+    expect(statusParam()).toBe('unmatched')
+    expect(screen.getByDisplayValue('unmatched')).toBeInTheDocument()
+  })
+
+  test('an unknown status is ignored: all statuses, no status in the request', async () => {
+    mockFiles(1)
+    render(<Files />, { wrapper: makeWrapper('/files?status=bogus') })
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0))
+    expect(statusParam()).toBeNull()
+    expect(screen.getByDisplayValue('All statuses')).toBeInTheDocument()
+  })
+
+  test('the URL status replaces only the stored status; other stored filters survive', async () => {
+    window.localStorage.setItem('jidou:files-filters', JSON.stringify({ status: 'error', pageSize: 20 }))
+    mockFiles(1)
+    render(<Files />, { wrapper: makeWrapper('/files?status=unmatched') })
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0))
+    const params = new URLSearchParams(lastFilesUrl().split('?')[1])
+    expect(params.get('status')).toBe('unmatched')
+    expect(params.get('limit')).toBe('20')
+  })
+
+  test('without the parameter the stored status still applies', async () => {
+    window.localStorage.setItem('jidou:files-filters', JSON.stringify({ status: 'error' }))
+    mockFiles(1)
+    render(<Files />, { wrapper: makeWrapper('/files') })
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0))
+    expect(statusParam()).toBe('error')
+  })
+
+  test('following a link with a different ?status= while Files is open keeps the current filter', async () => {
+    mockFiles(1)
+    let navigate: NavigateFunction | undefined
+    function CaptureNavigate() {
+      const nav = useNavigate()
+      useEffect(() => {
+        navigate = nav
+      }, [nav])
+      return null
+    }
+    render(
+      <>
+        <Files />
+        <CaptureNavigate />
+      </>,
+      { wrapper: makeWrapper('/files?status=unmatched') },
+    )
+    await waitFor(() => expect(statusParam()).toBe('unmatched'))
+
+    // The page stays mounted when only the query changes, so it must not re-read the URL.
+    act(() => navigate!('/files?status=error'))
+
+    await waitFor(() => expect(screen.getByDisplayValue('unmatched')).toBeInTheDocument())
+    expect(statusParam()).toBe('unmatched')
+    expect(screen.queryByDisplayValue('error')).not.toBeInTheDocument()
+  })
+
+  test('changing the status after mount works and is not undone by the URL', async () => {
+    mockFiles(1)
+    render(<Files />, { wrapper: makeWrapper('/files?status=unmatched') })
+    await waitFor(() => expect(statusParam()).toBe('unmatched'))
+
+    fireEvent.change(screen.getByDisplayValue('unmatched'), { target: { value: 'error' } })
+
+    await waitFor(() => expect(statusParam()).toBe('error'))
+    expect(screen.getByDisplayValue('error')).toBeInTheDocument()
   })
 })

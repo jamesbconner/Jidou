@@ -1,5 +1,6 @@
 """Tests for the /files API routes."""
 
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -1246,10 +1247,12 @@ def test_file_match_invalid_content_type_is_422_enum_error() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _capturing_session_override(executed: list[object]) -> "type[AsyncMock]":
+def _capturing_session_override(
+    executed: list[object],
+) -> Callable[[], AsyncIterator[AsyncMock]]:
     """Session override that records every statement passed to ``execute``."""
 
-    async def _mock_session() -> AsyncMock:
+    async def _mock_session() -> AsyncIterator[AsyncMock]:
         session = AsyncMock()
         result = MagicMock()
         result.scalars.return_value.all.return_value = []
@@ -1262,7 +1265,7 @@ def _capturing_session_override(executed: list[object]) -> "type[AsyncMock]":
         session.scalar = AsyncMock(return_value=0)
         yield session
 
-    return _mock_session  # type: ignore[return-value]
+    return _mock_session
 
 
 def _compiled(stmt: object) -> str:

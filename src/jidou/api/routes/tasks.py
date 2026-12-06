@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jidou.api.query_params import parse_enum_query
 from jidou.database import get_session
 from jidou.models.task import ACTIVE_TASK_STATUSES, BackgroundTask, TaskStatus
 from jidou.schemas.task_schema import TaskList, TaskRead, TaskTrigger
@@ -22,12 +23,20 @@ router = APIRouter(tags=["tasks"])
 async def count_tasks(
     task_type: str | None = Query(default=None),
     active_only: bool = False,
+    status: str | None = Query(default=None),
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> dict[str, int]:
-    """Return total number of tasks, optionally filtered by task_type or active status."""
+    """Return total number of tasks, optionally filtered by type, active flag or status.
+
+    Raises:
+        HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
+    """
+    parsed_status = parse_enum_query(status, TaskStatus, "status")
     stmt = select(func.count()).select_from(BackgroundTask)
     if task_type is not None:
         stmt = stmt.where(BackgroundTask.task_type == task_type)
+    if parsed_status is not None:
+        stmt = stmt.where(BackgroundTask.status == parsed_status)
     if active_only:
         stmt = stmt.where(BackgroundTask.status.in_(ACTIVE_TASK_STATUSES))
     total = (await db_session.execute(stmt)).scalar_one()
@@ -40,12 +49,20 @@ async def list_tasks(
     offset: int = 0,
     task_type: str | None = Query(default=None),
     active_only: bool = False,
+    status: str | None = Query(default=None),
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
 ) -> list[BackgroundTask]:
-    """List background tasks, optionally filtered by task_type or active status."""
+    """List background tasks, optionally filtered by type, active flag or status.
+
+    Raises:
+        HTTPException: 400 if *status* is not a valid :class:`TaskStatus`.
+    """
+    parsed_status = parse_enum_query(status, TaskStatus, "status")
     stmt = select(BackgroundTask).order_by(BackgroundTask.created_at.desc())
     if task_type is not None:
         stmt = stmt.where(BackgroundTask.task_type == task_type)
+    if parsed_status is not None:
+        stmt = stmt.where(BackgroundTask.status == parsed_status)
     if active_only:
         stmt = stmt.where(BackgroundTask.status.in_(ACTIVE_TASK_STATUSES))
     stmt = stmt.offset(offset).limit(limit)

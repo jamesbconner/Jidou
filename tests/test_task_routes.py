@@ -1,5 +1,6 @@
 """Tests for the /tasks REST API routes."""
 
+from collections.abc import AsyncIterator, Callable
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -538,3 +539,98 @@ def test_trigger_task_dispatches_the_matching_worker(task_type: str, target: str
     call = mock_celery.apply_async.call_args
     assert call.kwargs["args"] == [True]
     assert isinstance(call.kwargs["task_id"], str)
+
+
+# ---------------------------------------------------------------------------
+# GET /api/tasks and /api/tasks/count: status filter
+# ---------------------------------------------------------------------------
+
+
+def _capturing_session_override(
+    executed: list[object],
+) -> Callable[[], AsyncIterator[AsyncMock]]:
+    """Session override that records every statement passed to ``execute``."""
+
+    async def _mock_session() -> AsyncIterator[AsyncMock]:
+        session = AsyncMock()
+        result = MagicMock()
+        result.scalars.return_value.all.return_value = []
+        result.scalar_one.return_value = 0
+
+        async def _execute(stmt: object, *args: object, **kwargs: object) -> MagicMock:
+            executed.append(stmt)
+            return result
+
+        session.execute = AsyncMock(side_effect=_execute)
+        yield session
+
+    return _mock_session
+
+
+def _compiled(stmt: object) -> str:
+    """Render a SQLAlchemy statement with literal values for assertions."""
+    return str(stmt.compile(compile_kwargs={"literal_binds": True}))  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("path", ["/api/tasks", "/api/tasks/count"])
+def test_status_filter_adds_predicate(path: str) -> None:
+    """?status=failed filters both the list and the count."""
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        response = TestClient(app).get(path, params={"status": "failed"})
+        assert response.status_code == 200
+        assert "background_tasks.status = 'failed'" in _compiled(executed[-1])
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("path", ["/api/tasks", "/api/tasks/count"])
+def test_status_filter_combines_with_task_type(path: str) -> None:
+    """The status and task_type predicates are ANDed."""
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        response = TestClient(app).get(path, params={"status": "failed", "task_type": "sync"})
+        assert response.status_code == 200
+        sql = _compiled(executed[-1])
+        assert "background_tasks.status = 'failed'" in sql
+        assert "background_tasks.task_type = 'sync'" in sql
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("path", ["/api/tasks", "/api/tasks/count"])
+def test_no_filters_means_no_where_clause(path: str) -> None:
+    """Without any filter the query has no WHERE clause (status is not filtered)."""
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        assert TestClient(app).get(path).status_code == 200
+        assert " WHERE " not in _compiled(executed[-1])
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("path", ["/api/tasks", "/api/tasks/count"])
+def test_invalid_status_is_400_listing_valid_values(path: str) -> None:
+    """An unknown status is rejected with the valid choices, not an empty result."""
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        response = TestClient(app).get(path, params={"status": "bogus"})
+        assert response.status_code == 400
+        detail = response.json()["detail"]
+        assert "Invalid status" in detail
+        assert "failed" in detail
+        assert executed == []
+    finally:
+        app.dependency_overrides.clear()

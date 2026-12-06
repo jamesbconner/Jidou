@@ -330,6 +330,19 @@ A library-wide list of episodes with no tracked file, on its own tab (Shows page
 
 ---
 
+## Links to filtered views
+
+A few pages open already filtered when given a query parameter, so a link (or a bookmark) can land on exactly the items you mean. The parameter is read once when the page opens; an unknown value is ignored and the page opens unfiltered.
+
+| Page | Parameter | Values |
+|------|-----------|--------|
+| Files | `?status=` | any file status, for example `unmatched`, `error`, `routed` (overrides the saved status filter on first load; your other saved Files filters are kept) |
+| Shows | `?tab=` | `library`, `data` (Data Quality), `missing` (Missing Episodes) |
+| Tasks | `?status=` | `pending`, `running`, `completed`, `failed`, `cancelled` |
+| Settings | `?tab=` | `general`, `features`, `services`, `data` |
+
+The Tasks page has a **Filter by status** control (it combines with the type filter), and `GET /api/tasks` and `GET /api/tasks/count` accept the same `status` values.
+
 ## Real-time progress
 
 Every background task streams progress to the browser via WebSocket. The Tasks page shows live progress bars, current file being processed, and a full per-item event log — every file or directory processed emits an event, success or failure, for every task type (scan, download, match, route, sync, import, backfill_show_metadata, refresh_show_metadata).

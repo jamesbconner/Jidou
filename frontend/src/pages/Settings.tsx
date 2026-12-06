@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAdminHealth, useAdminCache, useFlushCache } from '@/hooks/useAdmin'
 import { useAppSettings, useUpdateAppSettings } from '@/hooks/useSettings'
+import { useInitialUrlChoice } from '@/hooks/useInitialUrlChoice'
 import { useBannerStyle } from '@/hooks/useBannerStyle'
 import { useConfig } from '@/hooks/useConfig'
 import { useConnectionTest, useTriggerWithDryRun } from '@/hooks/useSettingsActions'
@@ -11,6 +12,9 @@ import { ServicesTab } from './settings/ServicesTab'
 
 type Tab = 'general' | 'features' | 'services' | 'data'
 
+/** The tab ids a `?tab=` link may name. */
+const TAB_IDS: readonly Tab[] = ['general', 'features', 'services', 'data']
+
 const TABS: { id: Tab; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'features', label: 'Features' },
@@ -20,7 +24,9 @@ const TABS: { id: Tab; label: string }[] = [
 
 /** Settings page shell: owns the tab bar and active-tab state; each tab is its own component. */
 export default function Settings() {
-  const [tab, setTab] = useState<Tab>('general')
+  // A `?tab=` link (for example from the Dashboard) picks the starting tab.
+  const urlTab = useInitialUrlChoice('tab', TAB_IDS)
+  const [tab, setTab] = useState<Tab>(urlTab ?? 'general')
   const { data: config } = useConfig()
 
   // Every stateful hook lives here, not in the tabs: a tab unmounts when the

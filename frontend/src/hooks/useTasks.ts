@@ -5,7 +5,8 @@ import type { TaskEvent, TaskList, TaskRead, TaskStatus, TaskTrigger, TaskType }
 export const taskKeys = {
   all: ['tasks'] as const,
   list: (params: TaskListParams) => [...taskKeys.all, 'list', params] as const,
-  count: (taskType?: TaskType) => [...taskKeys.all, 'count', taskType] as const,
+  count: (taskType?: TaskType, status?: TaskStatus) =>
+    [...taskKeys.all, 'count', taskType, status] as const,
   detail: (id: number) => [...taskKeys.all, 'detail', id] as const,
 }
 
@@ -13,6 +14,7 @@ export interface TaskListParams {
   limit: number
   offset: number
   taskType?: TaskType
+  status?: TaskStatus
 }
 
 export function useTasks(params: TaskListParams) {
@@ -20,6 +22,7 @@ export function useTasks(params: TaskListParams) {
     limit: String(params.limit),
     offset: String(params.offset),
     ...(params.taskType ? { task_type: params.taskType } : {}),
+    ...(params.status ? { status: params.status } : {}),
   })
   return useQuery({
     queryKey: taskKeys.list(params),
@@ -36,10 +39,14 @@ export function useActiveTasks() {
   })
 }
 
-export function useTaskCount(taskType?: TaskType) {
-  const qs = taskType ? `?task_type=${taskType}` : ''
+export function useTaskCount(taskType?: TaskType, status?: TaskStatus) {
+  const query = new URLSearchParams({
+    ...(taskType ? { task_type: taskType } : {}),
+    ...(status ? { status } : {}),
+  }).toString()
+  const qs = query ? `?${query}` : ''
   return useQuery({
-    queryKey: taskKeys.count(taskType),
+    queryKey: taskKeys.count(taskType, status),
     queryFn: () => api.get<{ total: number }>(`/tasks/count${qs}`),
     refetchInterval: 5000,
   })
