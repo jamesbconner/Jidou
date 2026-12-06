@@ -9,6 +9,7 @@ import {
   useRssImportTask,
   useRssPublishTask,
 } from '@/hooks/useRss'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SubscriptionsTable } from '@/components/SubscriptionsTable'
 import { FeedsTable } from '@/components/FeedsTable'
 import { RecommendationsTab } from '@/components/RecommendationsTab'
@@ -39,6 +40,7 @@ export default function RSS() {
 
   const [importTaskId, setImportTaskId] = useState<number | null>(null)
   const [publishTaskId, setPublishTaskId] = useState<number | null>(null)
+  const [confirmingPublish, setConfirmingPublish] = useState(false)
 
   const { data: feeds = [] } = useRssFeeds()
   const { data: subs, isLoading } = useRssSubscriptions()
@@ -52,6 +54,11 @@ export default function RSS() {
 
   const filteredSubs = filterSubscriptions(subs ?? [], filters)
 
+  function publish() {
+    setConfirmingPublish(false)
+    triggerPublish.mutate(undefined, { onSuccess: (t) => setPublishTaskId(t.id) })
+  }
+
   return (
     <div className="space-y-6">
       <RssHeader
@@ -62,7 +69,7 @@ export default function RSS() {
         importTask={importTask}
         publishTask={publishTask}
         onImport={() => triggerImport.mutate(undefined, { onSuccess: (t) => setImportTaskId(t.id) })}
-        onPublish={() => triggerPublish.mutate(undefined, { onSuccess: (t) => setPublishTaskId(t.id) })}
+        onPublish={() => setConfirmingPublish(true)}
         onDownload={() => download.mutate()}
         onDiff={() => diff.mutate()}
       />
@@ -118,6 +125,16 @@ export default function RSS() {
       {tab === 'recommendations' && <RecommendationsTab />}
 
       {diff.data && <RssDiffModal diff={diff.data} onClose={() => diff.reset()} />}
+
+      {confirmingPublish && (
+        <ConfirmDialog
+          title="Publish to server?"
+          description="Uploads Jidou's current subscriptions to the server as the YaRSS2 config, replacing the file there. If Deluge control is set up, Deluge is stopped before the upload and restarted after. Use Diff first to preview the changes."
+          confirmLabel="Publish"
+          onConfirm={publish}
+          onCancel={() => setConfirmingPublish(false)}
+        />
+      )}
     </div>
   )
 }
