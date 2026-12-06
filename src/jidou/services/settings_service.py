@@ -27,6 +27,13 @@ SIMILAR_TITLES_INCLUDE_EXTERNAL = "recommendations.similar_titles_include_extern
 METADATA_REFRESH_ENABLED = "metadata_refresh.schedule_enabled"
 METADATA_REFRESH_HOURS = "metadata_refresh.schedule_hours"
 METADATA_REFRESH_LIMIT = "metadata_refresh.limit_per_run"
+ISSUES_FILES_ENABLED = "dashboard.issues_files_enabled"
+ISSUES_SHOWS_ENABLED = "dashboard.issues_shows_enabled"
+ISSUES_MISSING_EPISODES_ENABLED = "dashboard.issues_missing_episodes_enabled"
+ISSUES_ORPHANS_ENABLED = "dashboard.issues_orphans_enabled"
+ISSUES_FAILED_TASKS_ENABLED = "dashboard.issues_failed_tasks_enabled"
+ISSUES_SERVICES_ENABLED = "dashboard.issues_services_enabled"
+ISSUES_SCHEDULES_ENABLED = "dashboard.issues_schedules_enabled"
 
 #: Inclusive bounds for :data:`SIMILAR_TITLES_COUNT`; enforced in the accessor and
 #: mirrored by the API schema's ``Field(ge=, le=)`` bounds.
@@ -58,6 +65,16 @@ _DEFAULTS: dict[str, Any] = {
     METADATA_REFRESH_ENABLED: env_settings.show_metadata_refresh_schedule_enabled,
     METADATA_REFRESH_HOURS: env_settings.show_metadata_refresh_schedule_hours,
     METADATA_REFRESH_LIMIT: env_settings.show_metadata_refresh_limit_per_run,
+    # Dashboard attention switches. Schedules default off: a switched-off schedule is a
+    # legitimate setup (sync and RSS import are off by default), so warning would keep
+    # "all clear" from ever showing on a default install.
+    ISSUES_FILES_ENABLED: True,
+    ISSUES_SHOWS_ENABLED: True,
+    ISSUES_MISSING_EPISODES_ENABLED: True,
+    ISSUES_ORPHANS_ENABLED: True,
+    ISSUES_FAILED_TASKS_ENABLED: True,
+    ISSUES_SERVICES_ENABLED: True,
+    ISSUES_SCHEDULES_ENABLED: False,
 }
 
 

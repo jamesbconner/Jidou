@@ -38,6 +38,83 @@
             ],
             "title": "Discover Enabled"
           },
+          "issues_failed_tasks_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Failed Tasks Enabled"
+          },
+          "issues_files_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Files Enabled"
+          },
+          "issues_missing_episodes_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Missing Episodes Enabled"
+          },
+          "issues_orphans_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Orphans Enabled"
+          },
+          "issues_schedules_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Schedules Enabled"
+          },
+          "issues_services_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Services Enabled"
+          },
+          "issues_shows_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues Shows Enabled"
+          },
           "metadata_refresh_limit_per_run": {
             "anyOf": [
               {
@@ -174,6 +251,41 @@
             "title": "Discover Enabled",
             "type": "boolean"
           },
+          "issues_failed_tasks_enabled": {
+            "description": "Whether the dashboard flags tasks that failed in the last 7 days",
+            "title": "Issues Failed Tasks Enabled",
+            "type": "boolean"
+          },
+          "issues_files_enabled": {
+            "description": "Whether the dashboard flags files that are unmatched or errored",
+            "title": "Issues Files Enabled",
+            "type": "boolean"
+          },
+          "issues_missing_episodes_enabled": {
+            "description": "Whether the dashboard flags aired episodes that have no file",
+            "title": "Issues Missing Episodes Enabled",
+            "type": "boolean"
+          },
+          "issues_orphans_enabled": {
+            "description": "Whether the dashboard flags orphaned tracking records",
+            "title": "Issues Orphans Enabled",
+            "type": "boolean"
+          },
+          "issues_schedules_enabled": {
+            "description": "Whether the dashboard flags switched-off schedules",
+            "title": "Issues Schedules Enabled",
+            "type": "boolean"
+          },
+          "issues_services_enabled": {
+            "description": "Whether the dashboard flags failing internal services",
+            "title": "Issues Services Enabled",
+            "type": "boolean"
+          },
+          "issues_shows_enabled": {
+            "description": "Whether the dashboard flags shows with data-quality problems",
+            "title": "Issues Shows Enabled",
+            "type": "boolean"
+          },
           "metadata_refresh_limit_per_run": {
             "description": "Maximum number of shows one metadata-refresh run refreshes",
             "maximum": 500.0,
@@ -242,7 +354,14 @@
           "similar_titles_include_external",
           "metadata_refresh_schedule_enabled",
           "metadata_refresh_schedule_hours",
-          "metadata_refresh_limit_per_run"
+          "metadata_refresh_limit_per_run",
+          "issues_files_enabled",
+          "issues_shows_enabled",
+          "issues_missing_episodes_enabled",
+          "issues_orphans_enabled",
+          "issues_failed_tasks_enabled",
+          "issues_services_enabled",
+          "issues_schedules_enabled"
         ],
         "title": "AppSettingsRead",
         "type": "object"

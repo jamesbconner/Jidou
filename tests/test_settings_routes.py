@@ -31,6 +31,26 @@ _REFRESH_DEFAULTS = {
     "metadata_refresh_limit_per_run": settings.show_metadata_refresh_limit_per_run,
 }
 
+# The dashboard attention switches: on by default, except the schedules warning.
+_ISSUE_DEFAULTS = {
+    "issues_files_enabled": True,
+    "issues_shows_enabled": True,
+    "issues_missing_episodes_enabled": True,
+    "issues_orphans_enabled": True,
+    "issues_failed_tasks_enabled": True,
+    "issues_services_enabled": True,
+    "issues_schedules_enabled": False,
+}
+_ISSUE_KEYS = {
+    "issues_files_enabled": "dashboard.issues_files_enabled",
+    "issues_shows_enabled": "dashboard.issues_shows_enabled",
+    "issues_missing_episodes_enabled": "dashboard.issues_missing_episodes_enabled",
+    "issues_orphans_enabled": "dashboard.issues_orphans_enabled",
+    "issues_failed_tasks_enabled": "dashboard.issues_failed_tasks_enabled",
+    "issues_services_enabled": "dashboard.issues_services_enabled",
+    "issues_schedules_enabled": "dashboard.issues_schedules_enabled",
+}
+
 
 def _session_override(execute_return: object) -> "type[AsyncMock]":
     """Session whose execute() always returns the given mock result."""
@@ -69,6 +89,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -97,6 +118,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -125,6 +147,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -153,6 +176,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -181,6 +205,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -209,6 +234,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -237,6 +263,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -265,6 +292,7 @@ class TestGetSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
         finally:
             app.dependency_overrides.clear()
@@ -302,6 +330,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             # First execute() call is the upsert; second is the re-fetch in get_all_settings.
             assert session.execute.await_count == 2
@@ -339,6 +368,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             assert session.execute.await_count == 2
         finally:
@@ -375,6 +405,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             assert session.execute.await_count == 2
         finally:
@@ -411,6 +442,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             assert session.execute.await_count == 2
         finally:
@@ -447,6 +479,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             assert session.execute.await_count == 2
         finally:
@@ -483,6 +516,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             assert session.execute.await_count == 2
         finally:
@@ -521,6 +555,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             assert session.execute.await_count == 2
         finally:
@@ -610,6 +645,7 @@ class TestUpdateSettings:
                 "similar_titles_count": 12,
                 "similar_titles_include_external": True,
                 **_REFRESH_DEFAULTS,
+                **_ISSUE_DEFAULTS,
             }
             # Only the get_all_settings read — no upsert executed.
             assert session.execute.await_count == 1
@@ -844,3 +880,38 @@ def test_patch_field_map_covers_every_field() -> None:
     assert set(AppSettingsPatch.model_fields)
     assert set(_PATCH_FIELD_TO_KEY) == set(AppSettingsPatch.model_fields)
     assert len(set(_PATCH_FIELD_TO_KEY.values())) == len(_PATCH_FIELD_TO_KEY)
+
+
+class TestIssueSwitches:
+    """The seven dashboard attention switches."""
+
+    @pytest.mark.parametrize("field", list(_ISSUE_DEFAULTS))
+    def test_default_value(self, field: str) -> None:
+        app.dependency_overrides[get_session] = _session_override(_empty_settings_result())
+        try:
+            body = TestClient(app).get("/api/settings").json()
+        finally:
+            app.dependency_overrides.clear()
+        assert body[field] is _ISSUE_DEFAULTS[field]
+
+    @pytest.mark.parametrize("field", list(_ISSUE_DEFAULTS))
+    def test_stored_value_is_returned(self, field: str) -> None:
+        row = MagicMock()
+        row.key = _ISSUE_KEYS[field]
+        row.value = not _ISSUE_DEFAULTS[field]
+        result = MagicMock()
+        result.scalars.return_value.all.return_value = [row]
+        app.dependency_overrides[get_session] = _session_override(result)
+        try:
+            body = TestClient(app).get("/api/settings").json()
+        finally:
+            app.dependency_overrides.clear()
+        assert body[field] is (not _ISSUE_DEFAULTS[field])
+        others = {f: v for f, v in body.items() if f in _ISSUE_DEFAULTS and f != field}
+        assert others == {f: v for f, v in _ISSUE_DEFAULTS.items() if f != field}
+
+    @pytest.mark.parametrize("field", list(_ISSUE_DEFAULTS))
+    def test_patch_writes_only_that_key(self, field: str) -> None:
+        status, calls, _ = TestPatchCharacterization._patch({field: True})
+        assert status == 200
+        assert calls == [(_ISSUE_KEYS[field], True)]

@@ -9,6 +9,13 @@ from jidou.services.settings_service import (
     CALENDAR_ENABLED,
     DASHBOARD_PAGE_ENABLED,
     DISCOVER_ENABLED,
+    ISSUES_FAILED_TASKS_ENABLED,
+    ISSUES_FILES_ENABLED,
+    ISSUES_MISSING_EPISODES_ENABLED,
+    ISSUES_ORPHANS_ENABLED,
+    ISSUES_SCHEDULES_ENABLED,
+    ISSUES_SERVICES_ENABLED,
+    ISSUES_SHOWS_ENABLED,
     METADATA_REFRESH_ENABLED,
     METADATA_REFRESH_HOURS,
     METADATA_REFRESH_LIMIT,
@@ -32,6 +39,16 @@ from jidou.services.settings_service import (
     get_similar_titles_include_external,
     set_setting,
 )
+
+_ISSUE_DEFAULTS = {
+    ISSUES_FILES_ENABLED: True,
+    ISSUES_SHOWS_ENABLED: True,
+    ISSUES_MISSING_EPISODES_ENABLED: True,
+    ISSUES_ORPHANS_ENABLED: True,
+    ISSUES_FAILED_TASKS_ENABLED: True,
+    ISSUES_SERVICES_ENABLED: True,
+    ISSUES_SCHEDULES_ENABLED: False,
+}
 
 
 class TestGetSetting:
@@ -179,6 +196,7 @@ class TestGetAllSettings:
             METADATA_REFRESH_ENABLED: settings.show_metadata_refresh_schedule_enabled,
             METADATA_REFRESH_HOURS: settings.show_metadata_refresh_schedule_hours,
             METADATA_REFRESH_LIMIT: settings.show_metadata_refresh_limit_per_run,
+            **_ISSUE_DEFAULTS,
         }
 
     @pytest.mark.asyncio
@@ -208,6 +226,7 @@ class TestGetAllSettings:
             METADATA_REFRESH_ENABLED: settings.show_metadata_refresh_schedule_enabled,
             METADATA_REFRESH_HOURS: settings.show_metadata_refresh_schedule_hours,
             METADATA_REFRESH_LIMIT: settings.show_metadata_refresh_limit_per_run,
+            **_ISSUE_DEFAULTS,
         }
 
 
