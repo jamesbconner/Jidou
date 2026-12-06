@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createElement } from 'react'
+import { createElement, useEffect } from 'react'
 import Files from '@/pages/Files'
 import type { FileRead } from '@/types/api'
 
@@ -303,6 +303,33 @@ describe('Files page: opens filtered from ?status=', () => {
 
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0))
     expect(statusParam()).toBe('error')
+  })
+
+  test('following a link with a different ?status= while Files is open keeps the current filter', async () => {
+    mockFiles(1)
+    let navigate: NavigateFunction | undefined
+    function CaptureNavigate() {
+      const nav = useNavigate()
+      useEffect(() => {
+        navigate = nav
+      }, [nav])
+      return null
+    }
+    render(
+      <>
+        <Files />
+        <CaptureNavigate />
+      </>,
+      { wrapper: makeWrapper('/files?status=unmatched') },
+    )
+    await waitFor(() => expect(statusParam()).toBe('unmatched'))
+
+    // The page stays mounted when only the query changes, so it must not re-read the URL.
+    act(() => navigate!('/files?status=error'))
+
+    await waitFor(() => expect(screen.getByDisplayValue('unmatched')).toBeInTheDocument())
+    expect(statusParam()).toBe('unmatched')
+    expect(screen.queryByDisplayValue('error')).not.toBeInTheDocument()
   })
 
   test('changing the status after mount works and is not undone by the URL', async () => {

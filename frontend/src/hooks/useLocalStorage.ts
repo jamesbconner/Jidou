@@ -27,10 +27,11 @@ function readInitial<T>(key: string, defaultValue: T): T {
  * value (e.g. from an older app version that had fewer fields) can't leave
  * a required key undefined.
  *
- * `override` (plain-object state only) is applied last, at initial load only:
- * it wins over the stored and default values but is not written to storage
- * until the next `set`, so a one-off value (for example from a URL) does not
- * silently replace the saved preference.
+ * `override` (plain-object state only) is applied last, at initial load only,
+ * so it wins over the stored and default values. Loading alone never writes it
+ * to storage, so merely opening a page from a link leaves the saved preference
+ * untouched. The next `set` saves the whole current state, overridden values
+ * included, so from then on the override is the saved preference.
  */
 export function useLocalStorageState<T>(key: string, defaultValue: T, override?: Partial<T>) {
   const [value, setValue] = useState<T>(() => {

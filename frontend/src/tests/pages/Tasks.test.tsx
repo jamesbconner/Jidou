@@ -88,8 +88,6 @@ describe('Tasks page — Max records control', () => {
       expect(document.querySelectorAll('.space-y-2 > div').length).toBe(20)
     })
 
-    // Selects in DOM order: task type (trigger form), filter by type, per
-    // page, max records — no htmlFor/id association, so index into comboboxes.
     const maxRecordsSelect = screen.getByLabelText('Max records') as HTMLSelectElement
     fireEvent.change(maxRecordsSelect, { target: { value: '5' } })
 
