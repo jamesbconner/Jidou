@@ -4,8 +4,10 @@
    blue-black graphite neutral, and adds ocean (primary/success, saturated
    blue), seafoam (secondary/informational, blue-green), and ember (danger/
    attention, vivid amber) as brand accents. Overriding --color-gray-*
-   reskins every existing bg-gray-*/text-gray-*/border-gray-* utility and the
-   border-color compat rule below with no per-component changes. The 200/400/
+   reskins every existing gray utility (the bg, text and border families) and
+   the border-color compat rule below with no per-component changes. Never
+   write a star followed by a slash inside this comment: it ends the comment
+   early and silently drops the @theme block below. The 200/400/
    800/900/950 stops in ocean/seafoam/ember are interpolated between the
    picked 50/100/300/500/600/700 anchors, not independently chosen.
 
