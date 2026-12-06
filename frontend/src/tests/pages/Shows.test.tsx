@@ -33,12 +33,12 @@ function makeShow(overrides: Partial<ShowList> = {}): ShowList {
   } as ShowList
 }
 
-function makeWrapper() {
+function makeWrapper(entry = '/shows') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: React.ReactNode }) =>
     createElement(
       MemoryRouter,
-      {},
+      { initialEntries: [entry] },
       createElement(QueryClientProvider, { client: qc }, children),
     )
 }
@@ -505,5 +505,39 @@ describe('Shows page — search modal DOM position', () => {
     expect(before(modalRoot, grid)).toBe(true)
     // space-y-* adds no margin to the last child, so the modal must not be it.
     expect(container.lastElementChild).not.toBe(modalRoot)
+  })
+})
+
+describe('Shows page: opens on ?tab=', () => {
+  const clean = () => mockShowsPage([makeShow({ id: 1, title: 'Tidy Show', missing_episode_count: 0 })])
+
+  test('?tab=missing opens Missing Episodes', async () => {
+    clean()
+    render(<Shows />, { wrapper: makeWrapper('/shows?tab=missing') })
+    expect(await screen.findByText('No missing episodes across 1 show.')).toBeInTheDocument()
+  })
+
+  test('?tab=data opens Data Quality', async () => {
+    clean()
+    render(<Shows />, { wrapper: makeWrapper('/shows?tab=data') })
+    expect(await screen.findByText(/No data quality issues found/)).toBeInTheDocument()
+  })
+
+  test.each(['/shows', '/shows?tab=bogus', '/shows?tab=Missing'])('%s opens the library', async (entry) => {
+    clean()
+    render(<Shows />, { wrapper: makeWrapper(entry) })
+    await screen.findByRole('button', { name: /Shows in Library/ })
+    expect(screen.queryByText('No missing episodes across 1 show.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/No data quality issues found/)).not.toBeInTheDocument()
+  })
+
+  test('other tabs can still be opened afterwards', async () => {
+    clean()
+    render(<Shows />, { wrapper: makeWrapper('/shows?tab=missing') })
+    await screen.findByText('No missing episodes across 1 show.')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Data Quality/ }))
+
+    expect(await screen.findByText(/No data quality issues found/)).toBeInTheDocument()
   })
 })

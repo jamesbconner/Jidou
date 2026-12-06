@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { useShows, useTmdbSearch, useLocalShowSearch, useCreateShow, useLibraryIndex } from '@/hooks/useShows'
 import type { ShowSortOrder } from '@/hooks/useShows'
 import { useWatchlist, useCreateWatchlistEntry, useDeleteWatchlistEntry } from '@/hooks/useWatchlist'
+import { useInitialUrlChoice } from '@/hooks/useInitialUrlChoice'
 import { useOrphans, useDismissOrphan } from '@/hooks/useOrphans'
 import { OrphanResolveModal } from '@/components/OrphanResolveModal'
 import { DiscoverDetailModal } from '@/components/DiscoverDetailModal'
@@ -20,7 +21,7 @@ import type { TmdbResult, OrphanedTrackingRecord } from '@/types/api'
 import { LibraryTab } from './shows/LibraryTab'
 import { DataQualityTab } from './shows/DataQualityTab'
 import { MissingTab } from './shows/MissingTab'
-import { ShowsHeader, ShowsTabBar, type ShowsTab } from './shows/ShowsHeader'
+import { SHOWS_TABS, ShowsHeader, ShowsTabBar, type ShowsTab } from './shows/ShowsHeader'
 import { ShowsSearchModal, type SearchMode } from './shows/ShowsSearchModal'
 
 /**
@@ -30,7 +31,9 @@ import { ShowsSearchModal, type SearchMode } from './shows/ShowsSearchModal'
  * derive from them.
  */
 export default function Shows() {
-  const [tab, setTab] = useState<ShowsTab>('library')
+  // A `?tab=` link (for example from the Dashboard) picks the starting tab.
+  const urlTab = useInitialUrlChoice('tab', SHOWS_TABS)
+  const [tab, setTab] = useState<ShowsTab>(urlTab ?? 'library')
   const [dqFilter, setDqFilter] = useState<string | null>(null)
   const [missingQuery, setMissingQuery] = useState('')
   const [query, setQuery] = useState('')

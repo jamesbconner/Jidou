@@ -5,6 +5,9 @@ import { SELECT_CLS } from './styles'
 
 export type ShowsTab = 'library' | 'data' | 'missing'
 
+/** Every tab id, for validating a `?tab=` link. */
+export const SHOWS_TABS: readonly ShowsTab[] = ['library', 'data', 'missing']
+
 interface ShowsHeaderProps {
   tab: ShowsTab
   /** Clear-filter count for the current tab; the button is hidden at 0 and on the data tab. */
