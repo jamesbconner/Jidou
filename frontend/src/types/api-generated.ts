@@ -2166,6 +2166,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Issues
+         * @description Return the issues that need attention, for the dashboard panel.
+         *
+         *     A kind switched off in Settings > Features is ``null`` and is not computed.
+         *     No external service is contacted; internal health is cached for about 60 s.
+         *
+         *     Args:
+         *         db_session: DB session (injected).
+         *
+         *     Returns:
+         *         Counts per issue kind.
+         */
+        get: operations["get_issues_api_admin_issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/stats/files-timeline": {
         parameters: {
             query?: never;
@@ -3440,6 +3469,20 @@ export interface components {
             metadata_refresh_schedule_hours?: string | null;
             /** Metadata Refresh Limit Per Run */
             metadata_refresh_limit_per_run?: number | null;
+            /** Issues Files Enabled */
+            issues_files_enabled?: boolean | null;
+            /** Issues Shows Enabled */
+            issues_shows_enabled?: boolean | null;
+            /** Issues Missing Episodes Enabled */
+            issues_missing_episodes_enabled?: boolean | null;
+            /** Issues Orphans Enabled */
+            issues_orphans_enabled?: boolean | null;
+            /** Issues Failed Tasks Enabled */
+            issues_failed_tasks_enabled?: boolean | null;
+            /** Issues Services Enabled */
+            issues_services_enabled?: boolean | null;
+            /** Issues Schedules Enabled */
+            issues_schedules_enabled?: boolean | null;
         };
         /**
          * AppSettingsRead
@@ -3511,6 +3554,41 @@ export interface components {
              * @description Maximum number of shows one metadata-refresh run refreshes
              */
             metadata_refresh_limit_per_run: number;
+            /**
+             * Issues Files Enabled
+             * @description Whether the dashboard flags files that are unmatched or errored
+             */
+            issues_files_enabled: boolean;
+            /**
+             * Issues Shows Enabled
+             * @description Whether the dashboard flags shows with data-quality problems
+             */
+            issues_shows_enabled: boolean;
+            /**
+             * Issues Missing Episodes Enabled
+             * @description Whether the dashboard flags aired episodes that have no file
+             */
+            issues_missing_episodes_enabled: boolean;
+            /**
+             * Issues Orphans Enabled
+             * @description Whether the dashboard flags orphaned tracking records
+             */
+            issues_orphans_enabled: boolean;
+            /**
+             * Issues Failed Tasks Enabled
+             * @description Whether the dashboard flags tasks that failed in the last 7 days
+             */
+            issues_failed_tasks_enabled: boolean;
+            /**
+             * Issues Services Enabled
+             * @description Whether the dashboard flags failing internal services
+             */
+            issues_services_enabled: boolean;
+            /**
+             * Issues Schedules Enabled
+             * @description Whether the dashboard flags switched-off schedules
+             */
+            issues_schedules_enabled: boolean;
         };
         /**
          * AssignImportRequest
@@ -3804,6 +3882,27 @@ export interface components {
             readonly tracked_filename_display: string | null;
         };
         /**
+         * FailedTaskIssues
+         * @description Background tasks that failed recently.
+         */
+        FailedTaskIssues: {
+            /**
+             * Count
+             * @description Tasks that failed in the last 7 days
+             */
+            count: number;
+            /**
+             * Latest Type
+             * @description Type of the most recent failed task
+             */
+            latest_type: string | null;
+            /**
+             * Latest At
+             * @description When the most recent failed task failed
+             */
+            latest_at: string | null;
+        };
+        /**
          * FeedAddShowRequest
          * @description Create (or reuse) a show and its subscription from one feed group.
          *
@@ -4020,6 +4119,22 @@ export interface components {
             regex_exclude_ignorecase: boolean;
         };
         /**
+         * FileIssues
+         * @description Files that need manual attention.
+         */
+        FileIssues: {
+            /**
+             * Unmatched
+             * @description Files in status unmatched
+             */
+            unmatched: number;
+            /**
+             * Errored
+             * @description Files in status error
+             */
+            errored: number;
+        };
+        /**
          * FileMatchRequest
          * @description Request body for assigning a show to an unmatched file.
          *
@@ -4190,6 +4305,19 @@ export interface components {
          */
         IgnoredReason: "noscan_path" | "manual";
         /**
+         * IssuesResponse
+         * @description Dashboard issues; a kind is ``null`` when it is switched off in Settings.
+         */
+        IssuesResponse: {
+            files?: components["schemas"]["FileIssues"] | null;
+            shows?: components["schemas"]["ShowIssues"] | null;
+            missing_episodes?: components["schemas"]["MissingEpisodeIssues"] | null;
+            orphans?: components["schemas"]["OrphanIssues"] | null;
+            failed_tasks?: components["schemas"]["FailedTaskIssues"] | null;
+            services?: components["schemas"]["ServiceIssues"] | null;
+            schedules?: components["schemas"]["ScheduleIssues"] | null;
+        };
+        /**
          * LinkFileRequest
          * @description Payload for manually linking an on-disk file path to an episode.
          *
@@ -4228,6 +4356,33 @@ export interface components {
          * @enum {string}
          */
         MatchedBy: "llm" | "heuristic" | "manual";
+        /**
+         * MissingEpisodeIssues
+         * @description Aired episodes with no tracked file.
+         */
+        MissingEpisodeIssues: {
+            /**
+             * Episodes
+             * @description Aired, untracked episodes (Specials excluded)
+             */
+            episodes: number;
+            /**
+             * Shows
+             * @description Shows with at least one such episode
+             */
+            shows: number;
+        };
+        /**
+         * OrphanIssues
+         * @description Orphaned tracking records left behind by a rematch.
+         */
+        OrphanIssues: {
+            /**
+             * Records
+             * @description Unresolved orphaned tracking records
+             */
+            records: number;
+        };
         /**
          * OrphanRead
          * @description Orphaned tracking record returned by ``GET /orphans``.
@@ -4834,6 +4989,50 @@ export interface components {
             status: "matched" | "unmatched" | "conflict";
         };
         /**
+         * ScheduleIssues
+         * @description Schedules that are switched off.
+         */
+        ScheduleIssues: {
+            /**
+             * Off
+             * @description Names of the schedules that are off
+             */
+            off: ("sync" | "rss_import" | "metadata_refresh")[];
+        };
+        /**
+         * ServiceFailure
+         * @description One failing internal check.
+         */
+        ServiceFailure: {
+            /**
+             * Name
+             * @description Check name, such as database, redis or celery
+             */
+            name: string;
+            /**
+             * Error
+             * @description Why the check failed
+             */
+            error: string | null;
+        };
+        /**
+         * ServiceIssues
+         * @description Internal services that are failing (cached for about 60 seconds).
+         */
+        ServiceIssues: {
+            /**
+             * Failing
+             * @description Checks that are not ok
+             */
+            failing: components["schemas"]["ServiceFailure"][];
+            /**
+             * Checked At
+             * Format: date-time
+             * @description When the cached checks ran
+             */
+            checked_at: string;
+        };
+        /**
          * ShowAliasesUpdate
          * @description Payload for replacing the user-defined alias list on a show.
          *
@@ -4990,6 +5189,32 @@ export interface components {
             content_type?: components["schemas"]["ContentType"] | null;
             /** Local Path */
             local_path?: string | null;
+        };
+        /**
+         * ShowIssues
+         * @description Shows with data-quality problems (same checks as the Data Quality tab).
+         */
+        ShowIssues: {
+            /**
+             * Total
+             * @description Unique shows with any problem below
+             */
+            total: number;
+            /**
+             * No Path
+             * @description Shows with no local path
+             */
+            no_path: number;
+            /**
+             * No Content Type
+             * @description Shows with no content type
+             */
+            no_content_type: number;
+            /**
+             * No Episodes
+             * @description Non-movie shows with no episodes
+             */
+            no_episodes: number;
         };
         /**
          * ShowList
@@ -8031,6 +8256,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_issues_api_admin_issues_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesResponse"];
                 };
             };
             /** @description Validation Error */

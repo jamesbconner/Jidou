@@ -21,6 +21,13 @@ function appSettings(overrides: Partial<AppSettings> = {}): AppSettings {
     metadata_refresh_schedule_enabled: true,
     metadata_refresh_schedule_hours: '4',
     metadata_refresh_limit_per_run: 10,
+    issues_files_enabled: true,
+    issues_shows_enabled: true,
+    issues_missing_episodes_enabled: true,
+    issues_orphans_enabled: true,
+    issues_failed_tasks_enabled: true,
+    issues_services_enabled: true,
+    issues_schedules_enabled: false,
     ...overrides,
   }
 }

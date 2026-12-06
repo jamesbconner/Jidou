@@ -21,6 +21,13 @@ const settings = {
   dashboard_page_enabled: true,
   calendar_enabled: true,
   discover_enabled: true,
+  issues_files_enabled: true,
+  issues_shows_enabled: true,
+  issues_missing_episodes_enabled: true,
+  issues_orphans_enabled: true,
+  issues_failed_tasks_enabled: true,
+  issues_services_enabled: true,
+  issues_schedules_enabled: false,
 }
 
 function setup(overrides: Partial<Record<keyof typeof settings, unknown>> | null, pending = false) {
@@ -66,7 +73,7 @@ describe('FeaturesTab characterization', () => {
   test('each switch sends its own patch', () => {
     const { mutate } = setup({})
     const switches = screen.getAllByRole('switch')
-    expect(switches).toHaveLength(9)
+    expect(switches).toHaveLength(16)
     for (const sw of switches) fireEvent.click(sw)
     expect(mutate.mock.calls).toMatchSnapshot('switch patches')
   })
