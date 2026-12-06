@@ -65,16 +65,24 @@ function renderModal() {
 }
 
 describe('SubscriptionEditModal — unsaved edits', () => {
-  test('Active unlocks as soon as "Enabled in config" is ticked on a stub', () => {
+  test('"Live in downloader" unlocks as soon as "In config" is ticked on an unpublished subscription', () => {
     vi.mocked(fetch).mockImplementation(async () => mockResponse([]))
     renderModal()
 
-    const active = screen.getByLabelText('Active') as HTMLInputElement
-    expect(active.disabled).toBe(true)
+    const live = screen.getByLabelText('Live in downloader') as HTMLInputElement
+    expect(live.disabled).toBe(true)
 
-    fireEvent.click(screen.getByLabelText('Enabled in config'))
+    fireEvent.click(screen.getByLabelText('In config'))
 
-    expect(active.disabled).toBe(false)
+    expect(live.disabled).toBe(false)
+  })
+
+  test('a subscription without a key shows "not published yet", never "stub"', () => {
+    vi.mocked(fetch).mockImplementation(async () => mockResponse([]))
+    renderModal()
+
+    expect(screen.getByText('not published yet')).toBeInTheDocument()
+    expect(screen.queryByText(/stub/i)).not.toBeInTheDocument()
   })
 
   test('Suggest sends the feed currently selected in the form, not the saved one', async () => {

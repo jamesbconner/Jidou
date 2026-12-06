@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Resolve several files at once.** The Resolve dialog now offers to assign the chosen show to every other unmatched file with the same parsed name, with a reviewable list and a count on the confirm button. Files are assigned one at a time; any that fail are listed with the reason. `GET /api/files` gains a `parsed_show_name` filter (case-insensitive, surrounding whitespace ignored; blank is a 422).
 
 ### Changed
+- **RSS subscription wording.** In the Subscriptions table a subscription without a server key now reads **not published** (was "stub"), the Enabled column is **In config**, and Active is **Downloader** with **live** / **paused** values (**live after publish** for an unpublished one switched into the config, **not in config** otherwise). The key filter says "Not published (no key)", and the edit dialog says "In config" and "Live in downloader". Behavior is unchanged.
 - **Confirmations.** Publish to server (RSS) and Restore (Settings > Data > Database Import) now ask for confirmation before doing anything; the restore dialog names the chosen file.
 - **Failed tasks use the ember attention color** (badge, progress bar and RSS header text) like a file in error, and the Dashboard pipeline donut takes its colors from the status badges (routed, matched and error use the ocean, seafoam and ember brand accents).
 - **Cache lifetimes read as durations** ("7 days") instead of raw seconds ("604800s") in Settings > General and Services.

@@ -55,7 +55,7 @@ export function SubscriptionFilters({ filters, onChange, feeds, shown, total }: 
         className={SELECT_CLS}
       >
         <option value="all">Any key</option>
-        <option value="stub">Stub (no key)</option>
+        <option value="stub">Not published (no key)</option>
         <option value="keyed">Has key</option>
       </select>
       <select
