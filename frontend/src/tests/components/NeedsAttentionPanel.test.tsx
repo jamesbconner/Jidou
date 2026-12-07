@@ -134,3 +134,15 @@ describe('NeedsAttentionPanel', () => {
     expect(screen.getByText('orphaned tracking record')).toBeInTheDocument()
   })
 })
+
+describe('NeedsAttentionPanel dimmed row', () => {
+  test('dims only the count, so the detail text and link keep their contrast', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(ok({ ...NONE, schedules: { off: ['sync'] } }))
+    setup()
+    const link = await screen.findByRole('link', { name: 'Resolve in Settings' })
+    const item = link.closest('li') as HTMLElement
+    expect(item.className).not.toContain('opacity')
+    expect(screen.getByText('Sync').className).not.toContain('opacity')
+    expect(screen.getByText('1').className).toContain('opacity-60')
+  })
+})

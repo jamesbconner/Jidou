@@ -7,13 +7,15 @@ import { buildIssueRows, issuesCheckedAt, type IssueRow } from '@/utils/issueRow
 
 function IssueRowItem({ row }: { row: IssueRow }) {
   return (
-    <li
-      className={clsx(
-        'flex items-start gap-4 px-4 py-3',
-        row.dimmed && 'opacity-60',
-      )}
-    >
-      <span className="w-14 shrink-0 text-right text-2xl font-bold text-gray-900 dark:text-gray-100">
+    <li className="flex items-start gap-4 px-4 py-3">
+      {/* Only the count is faded for the lowest-priority row: fading text and link too
+          would drop them below readable contrast. */}
+      <span
+        className={clsx(
+          'w-14 shrink-0 text-right text-2xl font-bold text-gray-900 dark:text-gray-100',
+          row.dimmed && 'opacity-60',
+        )}
+      >
         {row.count}
       </span>
       <div className="min-w-0 flex-1">
