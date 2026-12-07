@@ -20,14 +20,14 @@ function IssueRowItem({ row }: { row: IssueRow }) {
         <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{row.label}</p>
         {row.detail && <p className="text-xs text-gray-500 dark:text-gray-400">{row.detail}</p>}
         {row.errors.map((error) => (
-          <p key={error} className="text-xs text-ember-700 dark:text-ember-300 break-words">
+          <p key={error} className="text-xs text-[var(--color-ember-700)] dark:text-[var(--color-ember-300)] break-words">
             {error}
           </p>
         ))}
       </div>
       <Link
         to={row.to}
-        className="shrink-0 text-sm font-medium text-ocean-600 hover:underline dark:text-ocean-400"
+        className="shrink-0 text-sm font-medium text-[var(--color-ocean-600)] hover:underline dark:text-[var(--color-ocean-400)]"
       >
         {row.linkLabel}
       </Link>
@@ -52,7 +52,7 @@ export function NeedsAttentionPanel() {
         <button
           type="button"
           onClick={() => void refetch()}
-          className="font-medium text-ocean-600 hover:underline dark:text-ocean-400"
+          className="font-medium text-[var(--color-ocean-600)] hover:underline dark:text-[var(--color-ocean-400)]"
         >
           Retry
         </button>
@@ -75,9 +75,9 @@ export function NeedsAttentionPanel() {
 
   return (
     <Card as="section">
-      <div className="flex items-center justify-between rounded-t-lg border-b border-ember-200 bg-ember-50 px-4 py-2 dark:border-ember-800 dark:bg-ember-900/30">
-        <h2 className="text-sm font-semibold text-ember-700 dark:text-ember-300">Needs attention</h2>
-        <span className="text-xs text-ember-700 dark:text-ember-300">
+      <div className="flex items-center justify-between rounded-t-lg border-b border-[var(--color-ember-200)] bg-[var(--color-ember-50)] px-4 py-2 dark:border-[var(--color-ember-800)] dark:bg-[var(--color-ember-900)]/30">
+        <h2 className="text-sm font-semibold text-[var(--color-ember-700)] dark:text-[var(--color-ember-300)]">Needs attention</h2>
+        <span className="text-xs text-[var(--color-ember-700)] dark:text-[var(--color-ember-300)]">
           {rows.length} {rows.length === 1 ? 'issue' : 'issues'}
         </span>
       </div>
