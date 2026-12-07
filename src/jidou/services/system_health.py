@@ -87,10 +87,16 @@ async def run_internal_checks(
     """
 
     async def check_database() -> dict[str, Any]:
-        await db_session.execute(text("SELECT 1"))
-        # Surface the applied migration revision so a stale schema after a deploy
-        # is visible here instead of only showing up as a downstream 500.
-        return {"alembic_version": await _read_alembic_version(db_session)}
+        try:
+            await db_session.execute(text("SELECT 1"))
+            # Surface the applied migration revision so a stale schema after a deploy
+            # is visible here instead of only showing up as a downstream 500.
+            return {"alembic_version": await _read_alembic_version(db_session)}
+        except Exception:
+            # The probe reports the failure, but the caller's session would stay in an
+            # aborted transaction and fail its own commit; reset it before re-raising.
+            await db_session.rollback()
+            raise
 
     async def check_celery() -> dict[str, Any]:
         # A reachable broker doesn't prove a worker is consuming; ping workers directly.

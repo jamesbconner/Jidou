@@ -137,3 +137,19 @@ async def test_skip_flag_false_still_pings_celery() -> None:
     celery.control.inspect.assert_called_once()
     assert services["celery"]["ok"] is True
     assert list(services) == ["database", "redis", "celery", "tmdb", "sftp", "llm"]
+
+
+async def test_failed_database_probe_rolls_back_the_session() -> None:
+    """A failed probe must not leave the request session in an aborted transaction."""
+    db = _db_session()
+    db.execute = AsyncMock(side_effect=RuntimeError("connection reset"))
+    db.rollback = AsyncMock()
+    with (
+        patch.object(system_health, "settings", _settings()),
+        patch.object(system_health, "celery_app", _celery()),
+        patch.object(system_health, "ping_redis", AsyncMock(return_value=None)),
+    ):
+        services = await system_health.run_internal_checks(db)
+
+    assert services["database"]["ok"] is False
+    db.rollback.assert_awaited_once()
