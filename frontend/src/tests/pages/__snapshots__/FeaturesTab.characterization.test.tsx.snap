@@ -54,6 +54,44 @@ exports[`FeaturesTab characterization > all flipped > flipped 1`] = `
 </label>
 </div>
 <div class="card p-4 space-y-3">
+<h2 class="font-semibold dark:text-gray-100">Dashboard attention</h2>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Files unmatched or errored<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count files that are unmatched or in an error state.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Shows with data-quality problems<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count shows missing a local path, a content type or any episodes.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Aired episodes with no file<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count episodes that have aired but have no file, for shows that track missing episodes. Specials are not counted.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Orphaned tracking records<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count tracking records left behind when a rematch could not carry them over.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Tasks that failed in the last 7 days<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count background tasks that failed within the past week.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Failing internal services<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report a failing database, Redis, worker or missing configuration. Checked at most once a minute; external services are never contacted.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Switched-off schedules<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report when the sync, RSS import or metadata refresh schedule is off. Off by default, because running without a schedule is a normal setup.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox">
+</label>
+</div>
+<div class="card p-4 space-y-3">
 <h2 class="font-semibold dark:text-gray-100">Optional Pages</h2>
 <label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
 <span class="text-gray-700 dark:text-gray-300">Dashboard<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Show the dashboard page and its nav link.</span>
@@ -134,6 +172,41 @@ exports[`FeaturesTab characterization > each switch sends its own patch > switch
   ],
   [
     {
+      "issues_files_enabled": false,
+    },
+  ],
+  [
+    {
+      "issues_shows_enabled": false,
+    },
+  ],
+  [
+    {
+      "issues_missing_episodes_enabled": false,
+    },
+  ],
+  [
+    {
+      "issues_orphans_enabled": false,
+    },
+  ],
+  [
+    {
+      "issues_failed_tasks_enabled": false,
+    },
+  ],
+  [
+    {
+      "issues_services_enabled": false,
+    },
+  ],
+  [
+    {
+      "issues_schedules_enabled": true,
+    },
+  ],
+  [
+    {
       "dashboard_page_enabled": false,
     },
   ],
@@ -199,6 +272,44 @@ exports[`FeaturesTab characterization > loaded with defaults > loaded 1`] = `
 </label>
 <label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
 <span class="text-gray-700 dark:text-gray-300">Uniform episode artwork<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">In the "Recently Added Episodes" carousel, always use the show poster instead of the episode still, so every card has the same shape. Episodes without a still already fall back to the poster.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox">
+</label>
+</div>
+<div class="card p-4 space-y-3">
+<h2 class="font-semibold dark:text-gray-100">Dashboard attention</h2>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Files unmatched or errored<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count files that are unmatched or in an error state.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Shows with data-quality problems<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count shows missing a local path, a content type or any episodes.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Aired episodes with no file<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count episodes that have aired but have no file, for shows that track missing episodes. Specials are not counted.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Orphaned tracking records<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count tracking records left behind when a rematch could not carry them over.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Tasks that failed in the last 7 days<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count background tasks that failed within the past week.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Failing internal services<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report a failing database, Redis, worker or missing configuration. Checked at most once a minute; external services are never contacted.</span>
+</span>
+<input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Switched-off schedules<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report when the sync, RSS import or metadata refresh schedule is off. Off by default, because running without a schedule is a normal setup.</span>
 </span>
 <input role="switch" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox">
 </label>
@@ -279,6 +390,44 @@ exports[`FeaturesTab characterization > mutation pending disables every control 
 </label>
 </div>
 <div class="card p-4 space-y-3">
+<h2 class="font-semibold dark:text-gray-100">Dashboard attention</h2>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Files unmatched or errored<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count files that are unmatched or in an error state.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Shows with data-quality problems<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count shows missing a local path, a content type or any episodes.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Aired episodes with no file<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count episodes that have aired but have no file, for shows that track missing episodes. Specials are not counted.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Orphaned tracking records<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count tracking records left behind when a rematch could not carry them over.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Tasks that failed in the last 7 days<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count background tasks that failed within the past week.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Failing internal services<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report a failing database, Redis, worker or missing configuration. Checked at most once a minute; external services are never contacted.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Switched-off schedules<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report when the sync, RSS import or metadata refresh schedule is off. Off by default, because running without a schedule is a normal setup.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox">
+</label>
+</div>
+<div class="card p-4 space-y-3">
 <h2 class="font-semibold dark:text-gray-100">Optional Pages</h2>
 <label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
 <span class="text-gray-700 dark:text-gray-300">Dashboard<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Show the dashboard page and its nav link.</span>
@@ -349,6 +498,44 @@ exports[`FeaturesTab characterization > settings still loading > loading 1`] = `
 </label>
 <label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
 <span class="text-gray-700 dark:text-gray-300">Uniform episode artwork<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">In the "Recently Added Episodes" carousel, always use the show poster instead of the episode still, so every card has the same shape. Episodes without a still already fall back to the poster.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox">
+</label>
+</div>
+<div class="card p-4 space-y-3">
+<h2 class="font-semibold dark:text-gray-100">Dashboard attention</h2>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Files unmatched or errored<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count files that are unmatched or in an error state.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Shows with data-quality problems<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count shows missing a local path, a content type or any episodes.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Aired episodes with no file<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count episodes that have aired but have no file, for shows that track missing episodes. Specials are not counted.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Orphaned tracking records<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count tracking records left behind when a rematch could not carry them over.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Tasks that failed in the last 7 days<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Count background tasks that failed within the past week.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Failing internal services<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report a failing database, Redis, worker or missing configuration. Checked at most once a minute; external services are never contacted.</span>
+</span>
+<input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox" checked="">
+</label>
+<label class="flex items-center justify-between gap-3 text-sm cursor-pointer">
+<span class="text-gray-700 dark:text-gray-300">Switched-off schedules<span class="block text-xs text-gray-400 dark:text-gray-500 font-normal">Report when the sync, RSS import or metadata refresh schedule is off. Off by default, because running without a schedule is a normal setup.</span>
 </span>
 <input role="switch" disabled="" class="h-4 w-4 shrink-0 accent-[var(--color-ocean-600)]" type="checkbox">
 </label>

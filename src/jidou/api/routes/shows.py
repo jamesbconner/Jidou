@@ -42,6 +42,7 @@ from jidou.services.alias_handling import sanitize_alias
 from jidou.services.cache import cache
 from jidou.services.discover_feed import to_discover_result
 from jidou.services.llm_service import LLMService
+from jidou.services.missing_episodes import aired_conditions, aired_untracked_conditions
 from jidou.services.rss_stub import ensure_rss_stub
 from jidou.services.settings_service import (
     get_similar_titles_count,
@@ -229,22 +230,13 @@ async def list_shows(
     )
     missing_ep_count_sq = (
         select(func.count(Episode.id))
-        .where(
-            Episode.show_id == Show.id,
-            Episode.season_number != SPECIALS_SEASON,
-            Episode.air_date < today,
-            Episode.file_tracked.is_(False),
-        )
+        .where(Episode.show_id == Show.id, *aired_untracked_conditions(today))
         .correlate(Show)
         .scalar_subquery()
     )
     aired_ep_count_sq = (
         select(func.count(Episode.id))
-        .where(
-            Episode.show_id == Show.id,
-            Episode.season_number != SPECIALS_SEASON,
-            Episode.air_date < today,
-        )
+        .where(Episode.show_id == Show.id, *aired_conditions(today))
         .correlate(Show)
         .scalar_subquery()
     )
@@ -252,8 +244,7 @@ async def list_shows(
         select(func.count(Episode.id))
         .where(
             Episode.show_id == Show.id,
-            Episode.season_number != SPECIALS_SEASON,
-            Episode.air_date < today,
+            *aired_conditions(today),
             Episode.file_tracked.is_(True),
         )
         .correlate(Show)

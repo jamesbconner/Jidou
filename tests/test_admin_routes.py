@@ -195,9 +195,9 @@ def test_health_returns_healthy_true_when_all_pass() -> None:
     app.dependency_overrides[get_session] = _ok_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
+            patch("jidou.services.system_health.settings") as mock_settings,
             patch("redis.asyncio.from_url", return_value=mock_r),
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=True)),
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=True)),
         ):
             mock_settings.redis_url = "redis://localhost:6379/0"
             mock_settings.tmdb_api_key = "set"
@@ -229,8 +229,8 @@ def test_health_celery_no_workers_respond_marks_unhealthy() -> None:
     app.dependency_overrides[get_session] = _ok_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=False)),
+            patch("jidou.services.system_health.settings") as mock_settings,
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=False)),
         ):
             mock_settings.redis_url = ""
             mock_settings.tmdb_api_key = "set"
@@ -262,8 +262,8 @@ def test_health_celery_inspect_raises_marks_unhealthy() -> None:
     app.dependency_overrides[get_session] = _ok_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
-            patch("jidou.api.routes.admin.celery_app", mock_celery),
+            patch("jidou.services.system_health.settings") as mock_settings,
+            patch("jidou.services.system_health.celery_app", mock_celery),
         ):
             mock_settings.redis_url = ""
             mock_settings.tmdb_api_key = "set"
@@ -291,8 +291,8 @@ def test_health_sftp_not_configured_marks_unhealthy() -> None:
     app.dependency_overrides[get_session] = _ok_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=True)),
+            patch("jidou.services.system_health.settings") as mock_settings,
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=True)),
         ):
             mock_settings.redis_url = ""
             mock_settings.tmdb_api_key = "set"
@@ -321,8 +321,8 @@ def test_health_database_includes_alembic_version() -> None:
     app.dependency_overrides[get_session] = _ok_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=True)),
+            patch("jidou.services.system_health.settings") as mock_settings,
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=True)),
         ):
             mock_settings.redis_url = ""
             mock_settings.tmdb_api_key = "set"
@@ -364,9 +364,9 @@ def test_health_database_alembic_version_lookup_failure_stays_healthy() -> None:
     app.dependency_overrides[get_session] = _partial_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
+            patch("jidou.services.system_health.settings") as mock_settings,
             patch("redis.asyncio.from_url", return_value=AsyncMock()),
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=True)),
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=True)),
         ):
             # Redis is required (D9): configure it so only the alembic lookup is under test.
             mock_settings.redis_url = "redis://localhost:6379/0"
@@ -395,8 +395,8 @@ def test_health_returns_healthy_false_when_db_fails() -> None:
     app.dependency_overrides[get_session] = _failing_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=True)),
+            patch("jidou.services.system_health.settings") as mock_settings,
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=True)),
         ):
             mock_settings.redis_url = ""
             mock_settings.tmdb_api_key = None
@@ -425,8 +425,8 @@ def test_health_redis_not_configured_is_unhealthy() -> None:
     app.dependency_overrides[get_session] = _ok_session
     try:
         with (
-            patch("jidou.api.routes.admin.settings") as mock_settings,
-            patch("jidou.api.routes.admin.celery_app", _mock_celery_ping(ok=True)),
+            patch("jidou.services.system_health.settings") as mock_settings,
+            patch("jidou.services.system_health.celery_app", _mock_celery_ping(ok=True)),
         ):
             mock_settings.redis_url = ""
             mock_settings.tmdb_api_key = "set"

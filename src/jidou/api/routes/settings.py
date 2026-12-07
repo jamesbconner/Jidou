@@ -12,6 +12,13 @@ from jidou.services.settings_service import (
     CALENDAR_ENABLED,
     DASHBOARD_PAGE_ENABLED,
     DISCOVER_ENABLED,
+    ISSUES_FAILED_TASKS_ENABLED,
+    ISSUES_FILES_ENABLED,
+    ISSUES_MISSING_EPISODES_ENABLED,
+    ISSUES_ORPHANS_ENABLED,
+    ISSUES_SCHEDULES_ENABLED,
+    ISSUES_SERVICES_ENABLED,
+    ISSUES_SHOWS_ENABLED,
     METADATA_REFRESH_ENABLED,
     METADATA_REFRESH_HOURS,
     METADATA_REFRESH_LIMIT,
@@ -47,6 +54,13 @@ _PATCH_FIELD_TO_KEY: Final[dict[str, str]] = {
     "metadata_refresh_schedule_enabled": METADATA_REFRESH_ENABLED,
     "metadata_refresh_schedule_hours": METADATA_REFRESH_HOURS,
     "metadata_refresh_limit_per_run": METADATA_REFRESH_LIMIT,
+    "issues_files_enabled": ISSUES_FILES_ENABLED,
+    "issues_shows_enabled": ISSUES_SHOWS_ENABLED,
+    "issues_missing_episodes_enabled": ISSUES_MISSING_EPISODES_ENABLED,
+    "issues_orphans_enabled": ISSUES_ORPHANS_ENABLED,
+    "issues_failed_tasks_enabled": ISSUES_FAILED_TASKS_ENABLED,
+    "issues_services_enabled": ISSUES_SERVICES_ENABLED,
+    "issues_schedules_enabled": ISSUES_SCHEDULES_ENABLED,
 }
 
 
@@ -71,6 +85,13 @@ def _to_read_model(values: dict[str, Any]) -> AppSettingsRead:
         metadata_refresh_limit_per_run=resolve_metadata_refresh_limit(
             values[METADATA_REFRESH_LIMIT]
         ),
+        issues_files_enabled=bool(values[ISSUES_FILES_ENABLED]),
+        issues_shows_enabled=bool(values[ISSUES_SHOWS_ENABLED]),
+        issues_missing_episodes_enabled=bool(values[ISSUES_MISSING_EPISODES_ENABLED]),
+        issues_orphans_enabled=bool(values[ISSUES_ORPHANS_ENABLED]),
+        issues_failed_tasks_enabled=bool(values[ISSUES_FAILED_TASKS_ENABLED]),
+        issues_services_enabled=bool(values[ISSUES_SERVICES_ENABLED]),
+        issues_schedules_enabled=bool(values[ISSUES_SCHEDULES_ENABLED]),
     )
 
 

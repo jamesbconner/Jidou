@@ -27,6 +27,7 @@ When the key is unset or empty, authentication is disabled entirely. The Docker 
 | GET | `/api/health` | Liveness/dependency probe (Postgres, Redis, TMDB/SFTP config) — returns `status`, the running app `version`, `timestamp` and per-service results; 503 when degraded |
 | GET | `/api/admin/health` | Deep health check (DB, Redis, Celery worker liveness, TMDB, SFTP, LLM); includes the running app `version` |
 | GET | `/api/admin/stats` | Row counts and DQ totals |
+| GET | `/api/admin/issues` | What needs attention, for the Dashboard panel: `files` (unmatched, errored), `shows` (data-quality totals), `missing_episodes` (aired episodes with no file, and how many shows), `orphans` (orphaned tracking records), `failed_tasks` (count, latest type and time; last 7 days, cancelled excluded), `services` (failing internal checks with their errors, and when they were checked), `schedules` (names of switched-off schedules). A kind switched off in Settings > Features is `null` and is not computed. Internal health is cached for about 60 s; if Redis is down the worker ping is skipped. No external service (TMDB, SFTP, LLM) is contacted |
 | GET | `/api/admin/stats/files-timeline` | Files added per day (last 30 days) |
 | GET | `/api/admin/stats/pipeline-status` | File counts by status |
 | GET | `/api/admin/cache` | Inspect TMDB response cache entries |
@@ -49,7 +50,7 @@ Adult-flagged shows/episodes are excluded from all three carousels unless the `s
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/settings` | Current value of every app setting (`show_adult_content`, `calendar_enabled`, `discover_enabled`, `dashboard_page_enabled`, `recent_episodes_enabled`, `recent_movies_enabled`, `recent_episodes_prefer_posters`, `similar_titles_enabled`, `similar_titles_count`, `similar_titles_include_external`, `metadata_refresh_schedule_enabled`, `metadata_refresh_schedule_hours`, `metadata_refresh_limit_per_run`) |
+| GET | `/api/settings` | Current value of every app setting (`show_adult_content`, `calendar_enabled`, `discover_enabled`, `dashboard_page_enabled`, `recent_episodes_enabled`, `recent_movies_enabled`, `recent_episodes_prefer_posters`, `similar_titles_enabled`, `similar_titles_count`, `similar_titles_include_external`, `metadata_refresh_schedule_enabled`, `metadata_refresh_schedule_hours`, `metadata_refresh_limit_per_run`, and the seven Dashboard attention switches `issues_files_enabled`, `issues_shows_enabled`, `issues_missing_episodes_enabled`, `issues_orphans_enabled`, `issues_failed_tasks_enabled`, `issues_services_enabled`, `issues_schedules_enabled` — on by default except `issues_schedules_enabled`) |
 | PATCH | `/api/settings` | Update one or more settings |
 
 ---

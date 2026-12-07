@@ -66,6 +66,67 @@ const DASHBOARD_TOGGLES: ToggleSpec[] = [
   },
 ]
 
+/** Which kinds of problem the Dashboard's "Needs attention" panel reports. */
+const ISSUE_TOGGLES: ToggleSpec[] = [
+  {
+    key: 'issues_files_enabled',
+    title: 'Files unmatched or errored',
+    description: <>Count files that are unmatched or in an error state.</>,
+    fallback: true,
+  },
+  {
+    key: 'issues_shows_enabled',
+    title: 'Shows with data-quality problems',
+    description: <>Count shows missing a local path, a content type or any episodes.</>,
+    fallback: true,
+  },
+  {
+    key: 'issues_missing_episodes_enabled',
+    title: 'Aired episodes with no file',
+    description: (
+      <>
+        Count episodes that have aired but have no file, for shows that track missing
+        episodes. Specials are not counted.
+      </>
+    ),
+    fallback: true,
+  },
+  {
+    key: 'issues_orphans_enabled',
+    title: 'Orphaned tracking records',
+    description: <>Count tracking records left behind when a rematch could not carry them over.</>,
+    fallback: true,
+  },
+  {
+    key: 'issues_failed_tasks_enabled',
+    title: 'Tasks that failed in the last 7 days',
+    description: <>Count background tasks that failed within the past week.</>,
+    fallback: true,
+  },
+  {
+    key: 'issues_services_enabled',
+    title: 'Failing internal services',
+    description: (
+      <>
+        Report a failing database, Redis, worker or missing configuration. Checked at most
+        once a minute; external services are never contacted.
+      </>
+    ),
+    fallback: true,
+  },
+  {
+    key: 'issues_schedules_enabled',
+    title: 'Switched-off schedules',
+    description: (
+      <>
+        Report when the sync, RSS import or metadata refresh schedule is off. Off by
+        default, because running without a schedule is a normal setup.
+      </>
+    ),
+    fallback: false,
+  },
+]
+
 const PAGE_TOGGLES: ToggleSpec[] = [
   {
     key: 'dashboard_page_enabled',
@@ -250,6 +311,12 @@ export function FeaturesTab({ appSettings, updateAppSettings, bannerStyle, setBa
       <Card padding="md" className="space-y-3">
         <h2 className="font-semibold dark:text-gray-100">Dashboard</h2>
         <ToggleList specs={DASHBOARD_TOGGLES} appSettings={appSettings} locked={locked} onPatch={patch} />
+      </Card>
+
+      {/* Dashboard attention — which problems the Needs-attention panel reports */}
+      <Card padding="md" className="space-y-3">
+        <h2 className="font-semibold dark:text-gray-100">Dashboard attention</h2>
+        <ToggleList specs={ISSUE_TOGGLES} appSettings={appSettings} locked={locked} onPatch={patch} />
       </Card>
 
       {/* Optional Pages — whole-page on/off switches, unrelated to Dashboard content */}

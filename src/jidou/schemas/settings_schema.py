@@ -67,6 +67,27 @@ class AppSettingsRead(BaseModel):
         le=METADATA_REFRESH_LIMIT_MAX,
         description="Maximum number of shows one metadata-refresh run refreshes",
     )
+    issues_files_enabled: bool = Field(
+        description="Whether the dashboard flags files that are unmatched or errored",
+    )
+    issues_shows_enabled: bool = Field(
+        description="Whether the dashboard flags shows with data-quality problems",
+    )
+    issues_missing_episodes_enabled: bool = Field(
+        description="Whether the dashboard flags aired episodes that have no file",
+    )
+    issues_orphans_enabled: bool = Field(
+        description="Whether the dashboard flags orphaned tracking records",
+    )
+    issues_failed_tasks_enabled: bool = Field(
+        description="Whether the dashboard flags tasks that failed in the last 7 days",
+    )
+    issues_services_enabled: bool = Field(
+        description="Whether the dashboard flags failing internal services",
+    )
+    issues_schedules_enabled: bool = Field(
+        description="Whether the dashboard flags switched-off schedules",
+    )
 
 
 class AppSettingsPatch(RequestModel):
@@ -89,6 +110,13 @@ class AppSettingsPatch(RequestModel):
     metadata_refresh_limit_per_run: int | None = Field(
         default=None, ge=METADATA_REFRESH_LIMIT_MIN, le=METADATA_REFRESH_LIMIT_MAX
     )
+    issues_files_enabled: bool | None = None
+    issues_shows_enabled: bool | None = None
+    issues_missing_episodes_enabled: bool | None = None
+    issues_orphans_enabled: bool | None = None
+    issues_failed_tasks_enabled: bool | None = None
+    issues_services_enabled: bool | None = None
+    issues_schedules_enabled: bool | None = None
 
     @field_validator("metadata_refresh_schedule_hours")
     @classmethod
