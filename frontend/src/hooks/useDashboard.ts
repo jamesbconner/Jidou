@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import type {
+  AdminIssues,
   AdminStats,
   FileTimelineEntry,
   PipelineStatusEntry,
@@ -79,6 +80,19 @@ export function useAdminStats() {
     queryKey: ['admin', 'stats'] as const,
     queryFn: () => api.get<AdminStats>('/admin/stats'),
     refetchInterval: 30_000,
+  })
+}
+
+/**
+ * Per-kind problem counts behind the Dashboard's "Needs attention" panel. Refetched on
+ * window focus and every 60 s; a kind switched off in Settings comes back `null`.
+ */
+export function useIssues() {
+  return useQuery({
+    queryKey: ['admin', 'issues'] as const,
+    queryFn: () => api.get<AdminIssues>('/admin/issues'),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   })
 }
 
