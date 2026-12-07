@@ -316,6 +316,8 @@ export interface ConnectionTestResult {
 // ─── Admin ────────────────────────────────────────────────────────────────
 
 export type AdminStats = components['schemas']['StatsResponse']
+export type AdminIssues = components['schemas']['IssuesResponse']
+export type AdminIssueServiceFailure = components['schemas']['ServiceFailure']
 
 export interface FileTimelineEntry {
   date: string

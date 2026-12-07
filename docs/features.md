@@ -244,11 +244,13 @@ Configure feeds and subscriptions from the **RSS** page. The `RSS_CONFIG_REMOTE_
 
 ## Dashboard
 
-The Dashboard is an optional page (toggle in Settings; `/dashboard`) showing a pipeline-status donut, a file-ingestion chart for the last 30 days, and three "Recently Added" carousels — shows, movies, and episodes — each independently sortable (`tracked` vs. `release` date) and filterable by content type or genre (the Shows carousel excludes movies; the Movies carousel has its own dedicated `GET /api/dashboard/recent-movies` endpoint), and independently toggleable off from Settings if you don't want them. The app's default landing page is [Shows](#show-library).
+The Dashboard is an optional page (toggle in Settings; `/dashboard`). From top to bottom it shows a [Needs attention](#dashboard-attention) panel, three headline metrics (shows in the library, episodes tracked, newly tracked), a pipeline-status donut, a file-ingestion chart for the last 30 days (its tooltip counts episodes), a single "Recently added" card holding three carousels, and the active tasks. The carousels — shows, movies, and episodes — each independently sortable (`tracked` vs. `release` date) and filterable by content type or genre (the Shows carousel excludes movies; the Movies carousel has its own dedicated `GET /api/dashboard/recent-movies` endpoint), and independently toggleable off from Settings if you don't want them. The app's default landing page is [Shows](#show-library).
 
 ![Dashboard Recently Added carousels](screenshots/dashboard-carousels.png)
 
 ### Dashboard attention
+
+The Dashboard shows this as a **Needs attention** panel at the top of the page: one row per kind that has a problem, in a fixed order (files, shows, missing episodes, orphans, failed tasks, services, schedules), each with its count, a line of detail, and a link to the page that resolves it, already filtered (for example **Resolve in Files** opens Files on the unmatched or errored files, and **Check in Services** opens Settings > Services). The schedules row is dimmed as the lowest priority. When nothing needs attention the panel is a single **All clear** line with when the internal checks last ran; when every kind is switched off it is hidden. If the check itself fails the panel says **Couldn't check for issues** with a **Retry** button, never "All clear". It refreshes when the window regains focus and every 60 seconds.
 
 `GET /api/admin/issues` reports what currently needs attention, one entry per kind. Each kind has its own switch under **Settings > Features > Dashboard attention**; a switched-off kind is returned as `null` and its queries are not run.
 

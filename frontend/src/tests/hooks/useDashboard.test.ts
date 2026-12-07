@@ -10,6 +10,7 @@ import {
   useAdminStats,
   useFilesTimeline,
   usePipelineStatus,
+  useIssues,
 } from '@/hooks/useDashboard'
 
 function makeWrapper() {
@@ -151,5 +152,25 @@ describe.each([
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
     expect(vi.mocked(fetch).mock.calls[0][0] as string).toContain(path)
+  })
+})
+
+describe('useIssues', () => {
+  test('fetches /admin/issues and returns the body', async () => {
+    const body = { files: { unmatched: 1, errored: 0 }, shows: null }
+    vi.mocked(fetch).mockResolvedValueOnce(mockResponse(body))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      createElement(QueryClientProvider, { client: qc }, children)
+    const { result } = renderHook(() => useIssues(), { wrapper })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(vi.mocked(fetch).mock.calls[0][0] as string).toContain('/api/admin/issues')
+    expect(result.current.data).toEqual(body)
+    const options = qc.getQueryCache().find({ queryKey: ['admin', 'issues'] })?.options as
+      | { refetchInterval?: number; refetchOnWindowFocus?: boolean }
+      | undefined
+    expect(options?.refetchInterval).toBe(60_000)
+    expect(options?.refetchOnWindowFocus).toBe(true)
   })
 })

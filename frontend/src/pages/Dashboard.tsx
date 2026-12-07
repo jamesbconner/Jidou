@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react'
-import clsx from 'clsx'
 import {
   Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -12,6 +11,7 @@ import { TaskProgressBar } from '@/components/TaskProgressBar'
 import { RecentShowsSection } from '@/components/RecentShowsSection'
 import { RecentMoviesSection } from '@/components/RecentMoviesSection'
 import { RecentEpisodesSection } from '@/components/RecentEpisodesSection'
+import { NeedsAttentionPanel } from '@/components/NeedsAttentionPanel'
 import { MediaDetailModal } from '@/components/MediaDetailModal'
 import { Card } from '@/components/ui/Card'
 import { useAdminStats, useFilesTimeline, usePipelineStatus, type RecentSort } from '@/hooks/useDashboard'
@@ -37,18 +37,13 @@ interface StatCardProps {
   value: string | number
   sub?: string
   tooltip: string
-  alert?: boolean
 }
 
-function StatCard({ label, value, sub, tooltip, alert = false }: StatCardProps) {
+function StatCard({ label, value, sub, tooltip }: StatCardProps) {
   return (
-    <Card
-      padding="md"
-      title={tooltip}
-      className={clsx('cursor-default', alert && 'bg-red-50 border border-red-200 dark:bg-red-950/40 dark:border-red-800')}
-    >
+    <Card padding="md" title={tooltip} className="cursor-default">
       <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-      <p className={`text-2xl font-bold ${alert ? 'text-red-600 dark:text-red-400' : 'dark:text-gray-100'}`}>{value}</p>
+      <p className="text-2xl font-bold dark:text-gray-100">{value}</p>
       {sub && <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{sub}</p>}
     </Card>
   )
@@ -97,9 +92,11 @@ export default function Dashboard() {
 
       <h1 className="text-2xl font-bold dark:text-gray-100">Dashboard</h1>
 
+      <NeedsAttentionPanel />
+
       {/* Stat cards */}
       {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <StatCard
             label="Shows in Library"
             value={stats.shows}
@@ -116,24 +113,6 @@ export default function Dashboard() {
             value={stats.files_added_1d}
             sub={`${stats.files_added_7d} past 7d · ${stats.files_added_30d} past 30d`}
             tooltip="Episodes newly marked as tracked in the past 1 day (header), 7 days, and 30 days. Counts both SFTP-routed files and path imports."
-          />
-          <StatCard
-            label="Files Need Attention"
-            value={stats.files_needs_attention}
-            sub="unmatched or errored"
-            tooltip="Files in 'unmatched' or 'error' status that require manual review or re-processing."
-            alert={stats.files_needs_attention > 0}
-          />
-          <StatCard
-            label="Shows Need Attention"
-            value={stats.dq_total}
-            sub={[
-              stats.dq_no_path > 0 && `${stats.dq_no_path} no path`,
-              stats.dq_no_content_type > 0 && `${stats.dq_no_content_type} no type`,
-              stats.dq_no_episodes > 0 && `${stats.dq_no_episodes} no episodes`,
-            ].filter(Boolean).join(' · ') || 'all clear'}
-            tooltip="Shows with data quality issues: missing local path, unset content type, or episodes not yet synced. See Shows → Data Quality for details."
-            alert={stats.dq_total > 0}
           />
         </div>
       )}
@@ -159,7 +138,7 @@ export default function Dashboard() {
                     ? { fontSize: 12, background: '#1f2937', border: '1px solid #374151', color: '#f3f4f6' }
                     : { fontSize: 12 }
                 }
-                formatter={(v) => [v, 'Files']}
+                formatter={(v) => [v, 'Episodes']}
               />
               <Bar dataKey="count" fill="#3b82f6" radius={[2, 2, 0, 0]} />
             </BarChart>
@@ -214,14 +193,17 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Recently added carousels */}
-      <RecentShowsSection onCardClick={openShowModal} />
-      {(appSettings?.recent_movies_enabled ?? true) && (
-        <RecentMoviesSection onCardClick={openShowModal} />
-      )}
-      {(appSettings?.recent_episodes_enabled ?? true) && (
-        <RecentEpisodesSection onCardClick={openEpisodeModal} />
-      )}
+      {/* Recently added */}
+      <Card as="section" padding="md" className="space-y-6">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Recently added</h2>
+        <RecentShowsSection onCardClick={openShowModal} />
+        {(appSettings?.recent_movies_enabled ?? true) && (
+          <RecentMoviesSection onCardClick={openShowModal} />
+        )}
+        {(appSettings?.recent_episodes_enabled ?? true) && (
+          <RecentEpisodesSection onCardClick={openEpisodeModal} />
+        )}
+      </Card>
 
       {/* Active tasks */}
       <section>

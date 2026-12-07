@@ -5,7 +5,6 @@ import { useAppSettings } from '@/hooks/useSettings'
 import { CardCarousel } from '@/components/CardCarousel'
 import { RecentEpisodeCard } from '@/components/RecentEpisodeCard'
 import { DashboardSectionControls } from '@/components/DashboardSectionControls'
-import { Card } from '@/components/ui/Card'
 import type { RecentEpisodeItem } from '@/types/api'
 
 interface Prefs {
@@ -49,9 +48,9 @@ export function RecentEpisodesSection({ onCardClick }: Props) {
   )
 
   return (
-    <Card as="section" padding="md" className="space-y-3">
+    <section className="space-y-3">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Recently Added Episodes</h2>
+        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Recently Added Episodes</h3>
         <DashboardSectionControls
           sort={prefs.sort}
           onSortChange={(sort) => setPrefs({ ...prefs, sort })}
@@ -71,6 +70,6 @@ export function RecentEpisodesSection({ onCardClick }: Props) {
         <p className="text-sm text-gray-400 dark:text-gray-500">No recently added episodes match these filters.</p>
       )}
       {episodes.length > 0 && <CardCarousel>{cards}</CardCarousel>}
-    </Card>
+    </section>
   )
 }
