@@ -2,7 +2,7 @@
 
 import pytest
 
-from jidou.services.folder_routing import FolderCandidate, folder_candidate
+from jidou.services.folder_routing import FolderCandidate, folder_candidate, ids_in_folder
 from jidou.services.specials import SPECIALS_SEASON
 
 
@@ -73,3 +73,30 @@ def test_candidate_path_is_the_full_directory_of_the_folder(
     found = folder_candidate(remote_path, roots)
     assert found is not None
     assert found.path == path
+
+
+_ROWS = [
+    (1, "/r/Show/Season 1/a.mkv"),
+    (2, "/r/Show/Season 2/b.mkv"),
+    (3, "/r/Show/Extras/c.mkv"),
+    (4, "/r/Other/d.mkv"),
+    (5, "/x/Show/e.mkv"),
+    (6, "/r/e.mkv"),
+]
+
+
+@pytest.mark.parametrize(
+    ("folder_path", "expected"),
+    [
+        ("/r/Show", [1, 2]),
+        ("/r/Show/Extras", [3]),
+        ("/r/Other", [4]),
+        ("/x/Show", []),  # under no scan root
+        ("/r", []),
+        ("/nowhere", []),
+    ],
+)
+def test_ids_in_folder_uses_the_same_rule_as_the_candidate(
+    folder_path: str, expected: list[int]
+) -> None:
+    assert ids_in_folder(_ROWS, folder_path, ["/r"]) == expected

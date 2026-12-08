@@ -7,7 +7,7 @@ trying. It is pure: callers decide what a candidate may match.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from jidou.services.specials import SPECIALS_SEASON
@@ -103,3 +103,27 @@ def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate 
         # Season folders are skipped, and the nearest one gives the season.
         season = folder_season if season is None else season
     return None
+
+
+def ids_in_folder(
+    rows: Iterable[tuple[int, str]], folder_path: str, roots: Sequence[str]
+) -> list[int]:
+    """Return the ids of the files whose folder candidate is *folder_path*.
+
+    Applies :func:`folder_candidate` to each file, so a listing by folder can never
+    disagree with the folder the parse stage and the Resolve dialog use.
+
+    Args:
+        rows: ``(file id, remote_path)`` pairs.
+        folder_path: Full path of the folder (``FolderCandidate.path``).
+        roots: Configured scan roots.
+
+    Returns:
+        Ids in the order given.
+    """
+    wanted = "/" + "/".join(_parts(folder_path))
+    return [
+        file_id
+        for file_id, remote_path in rows
+        if (found := folder_candidate(remote_path, roots)) is not None and found.path == wanted
+    ]

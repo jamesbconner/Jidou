@@ -1315,3 +1315,92 @@ def test_list_files_parsed_show_name_blank_is_422() -> None:
         assert response.status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+def _folder_session_override(
+    executed: list[object], rows: list[tuple[int, str]]
+) -> Callable[[], AsyncIterator[AsyncMock]]:
+    """Session whose ``execute`` returns (id, remote_path) rows, as the folder filter reads."""
+
+    async def _mock_session() -> AsyncIterator[AsyncMock]:
+        session = AsyncMock()
+        result = MagicMock()
+        result.all.return_value = rows
+        result.scalars.return_value.all.return_value = []
+
+        async def _execute(stmt: object, *args: object, **kwargs: object) -> MagicMock:
+            executed.append(stmt)
+            return result
+
+        session.execute = AsyncMock(side_effect=_execute)
+        session.scalar = AsyncMock(return_value=2)
+        yield session
+
+    return _mock_session
+
+
+def test_list_files_no_parsed_name_keeps_only_null_or_blank_names() -> None:
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _capturing_session_override(executed)
+    try:
+        response = TestClient(app).get("/api/files?status=unmatched&no_parsed_name=true")
+        assert response.status_code == 200
+        sql = _compiled(executed[-1])
+        assert "trim(coalesce(downloaded_files.parsed_show_name, ''))" in sql
+        assert "downloaded_files.status = 'unmatched'" in sql
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_files_folder_path_limits_to_the_files_the_folder_rule_selects() -> None:
+    from unittest.mock import patch
+
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    rows = [(1, "/r/Show/Season 1/a.mkv"), (3, "/r/Show/Extras/c.mkv"), (4, "/r/Other/d.mkv")]
+    app.dependency_overrides[get_session] = _folder_session_override(executed, rows)
+    try:
+        with patch("jidou.api.routes.files.settings") as mock_settings:
+            mock_settings.folder_scan_roots = ["/r"]
+            response = TestClient(app).get("/api/files?folder_path=/r/Show&limit=1&offset=1")
+        assert response.status_code == 200
+        prefix_sql = _compiled(executed[0])
+        assert "downloaded_files.remote_path LIKE '/r/Show/%'" in prefix_sql
+        final_sql = _compiled(executed[-1])
+        assert "downloaded_files.id IN (1)" in final_sql
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_files_folder_path_escapes_like_wildcards() -> None:
+    from unittest.mock import patch
+
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _folder_session_override(executed, [])
+    try:
+        with patch("jidou.api.routes.files.settings") as mock_settings:
+            mock_settings.folder_scan_roots = ["/r"]
+            response = TestClient(app).get("/api/files?folder_path=/r/100%25_done")
+        assert response.status_code == 200
+        assert response.headers["X-Total-Count"] == "0"
+        assert response.json() == []
+        assert r"LIKE '/r/100\%\_done/%'" in _compiled(executed[0])
+        assert len(executed) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_files_folder_path_blank_is_422() -> None:
+    from jidou.database import get_session
+
+    app.dependency_overrides[get_session] = _session_override(many=[])
+    try:
+        response = TestClient(app).get("/api/files?folder_path=%20%20")
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
