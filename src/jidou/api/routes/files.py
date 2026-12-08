@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, false, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,7 +32,7 @@ from jidou.services.file_relink import (
     reassign_show,
     relink_episode,
 )
-from jidou.services.folder_routing import ids_in_folder
+from jidou.services.folder_routing import ids_in_folder, is_below_scan_root
 from jidou.services.llm_service import LLMService
 from jidou.services.path_transport import decode_path_bytes
 from jidou.services.show_search import escape_like
@@ -43,10 +43,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/files", tags=["files"])
 
 
-async def _ids_in_folder(
+async def _folder_filter(
     db_session: AsyncSession, filters: list[Any], folder_path: str
-) -> list[int]:
-    """Return ids of the files matching *filters* whose folder has path *folder_path*.
+) -> ColumnElement[bool]:
+    """Build the filter for files whose folder has path *folder_path*.
 
     The database narrows by path prefix (a cheap superset); the exact folder rule
     is then applied in Python so it is the one the parse stage uses.
@@ -57,19 +57,24 @@ async def _ids_in_folder(
         folder_path: Requested folder path.
 
     Returns:
-        The matching file ids.
+        A predicate on the file id (false when no file is in that folder).
 
     Raises:
-        HTTPException: 422 if *folder_path* is blank.
+        HTTPException: 422 if *folder_path* is blank or not strictly below a scan
+            root (which also keeps a request from scanning every file).
     """
     prefix = folder_path.strip().rstrip("/")
-    if not folder_path.strip():
+    if not prefix:
         raise HTTPException(status_code=422, detail="folder_path must not be blank")
+    roots = settings.folder_scan_roots
+    if not is_below_scan_root(prefix, roots):
+        raise HTTPException(status_code=422, detail="folder_path must be inside a scan root")
     stmt = select(DownloadedFile.id, DownloadedFile.remote_path).where(
         *filters, DownloadedFile.remote_path.like(f"{escape_like(prefix)}/%", escape="\\")
     )
     rows = (await db_session.execute(stmt)).all()
-    return ids_in_folder([(row[0], row[1]) for row in rows], prefix, settings.folder_scan_roots)
+    ids = ids_in_folder([(row[0], row[1]) for row in rows], prefix, roots)
+    return DownloadedFile.id.in_(ids) if ids else false()
 
 
 @router.get("", response_model=list[FileRead])
@@ -116,7 +121,8 @@ async def list_files(
 
     Raises:
         HTTPException: 400 if *status* is not a valid :class:`FileStatus`.
-        HTTPException: 422 if *parsed_show_name* or *folder_path* is provided but blank.
+        HTTPException: 422 if *parsed_show_name* is provided but blank, or *folder_path* is
+            blank or not inside a scan root.
     """
     filters = []
 
@@ -145,11 +151,7 @@ async def list_files(
         filters.append(func.trim(func.coalesce(DownloadedFile.parsed_show_name, "")) == "")
 
     if folder_path is not None:
-        folder_ids = await _ids_in_folder(db_session, filters, folder_path)
-        if not folder_ids:
-            response.headers["X-Total-Count"] = "0"
-            return []
-        filters.append(DownloadedFile.id.in_(folder_ids))
+        filters.append(await _folder_filter(db_session, filters, folder_path))
 
     total = await db_session.scalar(
         select(func.count()).select_from(DownloadedFile).where(*filters)
@@ -489,6 +491,8 @@ async def manual_match_file(
             f"only {', '.join(s.value for s in matchable)} files can be matched",
         )
 
-    matched = await ManualMatchOrchestrator(db_session, tmdb, llm).match(file, payload)
+    matched = await ManualMatchOrchestrator(
+        db_session, tmdb, llm, remote_roots=settings.folder_scan_roots
+    ).match(file, payload)
     # The orchestrator commits; re-select so the response carries show/episode.
     return await reload_file_read(db_session, DownloadedFile.id == matched.id)

@@ -103,6 +103,13 @@ class FileMatchRequest(RequestModel):
         default=None,
         description="Content type for routing (tv/anime/movie)",
     )
+    remember_folder: bool = Field(
+        default=False,
+        description=(
+            "Save the file's folder name as an alias of the show, so later files from "
+            "that folder match it. Honoured only when the file has no parsed show name."
+        ),
+    )
 
 
 class VerifyPathsRequest(RequestModel):

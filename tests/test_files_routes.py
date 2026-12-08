@@ -1318,7 +1318,7 @@ def test_list_files_parsed_show_name_blank_is_422() -> None:
 
 
 def _folder_session_override(
-    executed: list[object], rows: list[tuple[int, str]]
+    executed: list[object], rows: list[tuple[int, str]], total: int = 2
 ) -> Callable[[], AsyncIterator[AsyncMock]]:
     """Session whose ``execute`` returns (id, remote_path) rows, as the folder filter reads."""
 
@@ -1333,7 +1333,7 @@ def _folder_session_override(
             return result
 
         session.execute = AsyncMock(side_effect=_execute)
-        session.scalar = AsyncMock(return_value=2)
+        session.scalar = AsyncMock(return_value=total)
         yield session
 
     return _mock_session
@@ -1381,7 +1381,7 @@ def test_list_files_folder_path_escapes_like_wildcards() -> None:
     from jidou.database import get_session
 
     executed: list[object] = []
-    app.dependency_overrides[get_session] = _folder_session_override(executed, [])
+    app.dependency_overrides[get_session] = _folder_session_override(executed, [], total=0)
     try:
         with patch("jidou.api.routes.files.settings") as mock_settings:
             mock_settings.folder_scan_roots = ["/r"]
@@ -1390,7 +1390,6 @@ def test_list_files_folder_path_escapes_like_wildcards() -> None:
         assert response.headers["X-Total-Count"] == "0"
         assert response.json() == []
         assert r"LIKE '/r/100\%\_done/%'" in _compiled(executed[0])
-        assert len(executed) == 1
     finally:
         app.dependency_overrides.clear()
 
@@ -1402,5 +1401,58 @@ def test_list_files_folder_path_blank_is_422() -> None:
     try:
         response = TestClient(app).get("/api/files?folder_path=%20%20")
         assert response.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_match_file_passes_remember_folder_and_the_scan_roots_to_the_orchestrator() -> None:
+    from unittest.mock import patch
+
+    from jidou.database import get_session
+
+    f = _make_file(id=1, status=FileStatus.UNMATCHED)
+
+    async def _session() -> AsyncMock:
+        session = AsyncMock()
+        file_result = MagicMock()
+        file_result.scalar_one_or_none.return_value = f
+        reload_result = MagicMock()
+        reload_result.scalar_one.return_value = f
+        session.execute = AsyncMock(side_effect=[file_result, reload_result])
+        yield session
+
+    app.dependency_overrides[get_session] = _session
+    try:
+        with (
+            patch("jidou.api.routes.files.ManualMatchOrchestrator") as orch_cls,
+            patch("jidou.api.routes.files.settings") as mock_settings,
+        ):
+            mock_settings.folder_scan_roots = ["/in"]
+            orch_cls.return_value.match = AsyncMock(return_value=f)
+            response = TestClient(app).post(
+                "/api/files/1/match", json={"show_id": 5, "remember_folder": True}
+            )
+        assert response.status_code == 200
+        assert orch_cls.call_args.kwargs["remote_roots"] == ["/in"]
+        assert orch_cls.return_value.match.await_args.args[1].remember_folder is True
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_files_folder_path_outside_the_scan_roots_is_422() -> None:
+    """A path not strictly below a scan root cannot be a folder, so it never scans the table."""
+    from unittest.mock import patch
+
+    from jidou.database import get_session
+
+    executed: list[object] = []
+    app.dependency_overrides[get_session] = _folder_session_override(executed, [])
+    try:
+        with patch("jidou.api.routes.files.settings") as mock_settings:
+            mock_settings.folder_scan_roots = ["/r"]
+            client = TestClient(app)
+            for path in ("/", "/r", "/x/Show"):
+                assert client.get("/api/files", params={"folder_path": path}).status_code == 422
+        assert executed == []
     finally:
         app.dependency_overrides.clear()

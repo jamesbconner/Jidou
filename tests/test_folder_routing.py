@@ -2,7 +2,12 @@
 
 import pytest
 
-from jidou.services.folder_routing import FolderCandidate, folder_candidate, ids_in_folder
+from jidou.services.folder_routing import (
+    FolderCandidate,
+    folder_candidate,
+    ids_in_folder,
+    is_below_scan_root,
+)
 from jidou.services.specials import SPECIALS_SEASON
 
 
@@ -100,3 +105,20 @@ def test_ids_in_folder_uses_the_same_rule_as_the_candidate(
     folder_path: str, expected: list[int]
 ) -> None:
     assert ids_in_folder(_ROWS, folder_path, ["/r"]) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "roots", "expected"),
+    [
+        ("/r/Show", ["/r"], True),
+        ("/r/a/b", ["/r"], True),
+        ("/r", ["/r"], False),
+        ("/", ["/r"], False),
+        ("/x/Show", ["/r"], False),
+        ("/Show", ["/"], True),
+        ("/", ["/"], False),
+        ("/r/Show", [], False),
+    ],
+)
+def test_is_below_scan_root(path: str, roots: list[str], expected: bool) -> None:
+    assert is_below_scan_root(path, roots) is expected

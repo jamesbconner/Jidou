@@ -127,3 +127,23 @@ def ids_in_folder(
         for file_id, remote_path in rows
         if (found := folder_candidate(remote_path, roots)) is not None and found.path == wanted
     ]
+
+
+def is_below_scan_root(path: str, roots: Sequence[str]) -> bool:
+    """Return True when *path* is strictly inside one of the scan *roots*.
+
+    A folder candidate is always below its root, so a path that is a root, above
+    one, or under none can never be one.
+
+    Args:
+        path: A ``/``-separated directory path.
+        roots: Configured scan roots.
+
+    Returns:
+        Whether *path* is a proper descendant of some root.
+    """
+    parts = _parts(path)
+    return any(
+        len(parts) > len(root_parts) and parts[: len(root_parts)] == root_parts
+        for root_parts in map(_parts, roots)
+    )
