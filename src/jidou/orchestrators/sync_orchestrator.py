@@ -318,6 +318,7 @@ class SyncOrchestrator:
             local_anime_path=self.local_anime_path,
             local_movie_path=self.local_movie_path,
             episode_refresher=TMDBEpisodeRefresher(self.session, self.tmdb),
+            remote_roots=self.remote_paths,
         ).run(dry_run=dry_run, on_event=on_event)
         await _summary(
             on_event,

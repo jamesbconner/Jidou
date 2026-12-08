@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 from sqlalchemy.dialects import postgresql
 
 from jidou.models.show import Show
-from jidou.services.show_lookup import find_show_by_name
+from jidou.services.show_lookup import find_show_by_exact_name, find_show_by_name
 
 
 def _mock_result(value: object) -> MagicMock:
@@ -205,3 +205,33 @@ async def test_name_without_separator_issues_no_prefix_queries() -> None:
 
     assert await find_show_by_name(session, "Example Show", fuzzy=True) is None
     assert session.execute.await_count == 2
+
+
+async def test_exact_name_lookup_is_one_query_over_title_and_aliases_only() -> None:
+    """Regression: a season-name key on another show must not hide a real title match.
+
+    ``find_show_by_name`` stops at the first show whose ``season_aliases`` has the
+    key; the exact lookup never consults season names, so the title match wins.
+    """
+    show = MagicMock()
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=_mock_result(show))
+
+    result = await find_show_by_exact_name(session, "Example Arc-hen")
+
+    assert result is show
+    session.execute.assert_awaited_once()
+    stmt = session.execute.await_args.args[0]
+    where = str(stmt.whereclause.compile(dialect=postgresql.dialect()))
+    assert "season_aliases" not in where
+    assert "LIKE" not in where.upper()
+    assert "lower(shows.title)" in where
+    assert "shows.aliases" in where
+
+
+async def test_exact_name_lookup_miss_returns_none_after_one_query() -> None:
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=_mock_result(None))
+
+    assert await find_show_by_exact_name(session, "Nothing Here") is None
+    session.execute.assert_awaited_once()
