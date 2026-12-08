@@ -2,6 +2,7 @@
 
 import logging
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -26,6 +27,7 @@ from jidou.services.episode_lookup import resolve_episode
 from jidou.services.episode_match_llm import llm_match_episode
 from jidou.services.episode_tracking import dismiss_orphans_for_file, link_file_to_episode
 from jidou.services.filename_parser import FilenameParseResult, heuristic_se, parse_filename
+from jidou.services.folder_routing import FolderCandidate, folder_candidates
 from jidou.services.llm_service import LLMService
 from jidou.services.path_resolution import auto_local_path_for
 from jidou.services.show_lookup import find_show_by_name
@@ -122,6 +124,9 @@ class ParseOrchestrator:
             episode row for the parsed numbers (typically a new season whose
             episodes are not synced yet). Without it the miss goes straight to
             UNMATCHED.
+        remote_roots: Configured SFTP scan roots. A file whose name identifies no
+            show is matched by the folder it arrived in, when that folder equals a
+            known show's title or alias; without roots the fallback is off.
     """
 
     def __init__(
@@ -132,6 +137,7 @@ class ParseOrchestrator:
         local_anime_path: str = "/data/media/anime",
         local_movie_path: str = "/data/media/movies",
         episode_refresher: EpisodeRefresher | None = None,
+        remote_roots: Sequence[str] = (),
     ) -> None:
         self.session = session
         self.llm = llm
@@ -139,6 +145,7 @@ class ParseOrchestrator:
         self.local_anime_path = local_anime_path
         self.local_movie_path = local_movie_path
         self.episode_refresher = episode_refresher
+        self.remote_roots = tuple(remote_roots)
         # Shows already refreshed in this orchestrator's lifetime (one run): a
         # second miss for the same show cannot be cured by refreshing again.
         self._refreshed_show_ids: set[int] = set()
@@ -179,6 +186,27 @@ class ParseOrchestrator:
             Matching :class:`Show` or None if not found.
         """
         return await find_show_by_name(self.session, parsed_name, fuzzy=True)
+
+    async def _find_show_by_folder(
+        self, file: DownloadedFile
+    ) -> tuple[Show, FolderCandidate] | None:
+        """Find the show named by one of the folders *file* arrived in.
+
+        Folders below the scan root are tried nearest first through the exact
+        (non-fuzzy) lookup, so a folder counts only when it equals a known show's
+        title or alias. Nothing is created and nothing is written.
+
+        Args:
+            file: The file whose ``remote_path`` is inspected.
+
+        Returns:
+            The show and the folder that named it, or None when no folder does.
+        """
+        for candidate in folder_candidates(file.remote_path, self.remote_roots):
+            show = await find_show_by_name(self.session, candidate.name, fuzzy=False)
+            if show is not None:
+                return show, candidate
+        return None
 
     def _ensure_show_local_path(self, show: Show) -> None:
         """Auto-populate ``show.local_path`` when the content type is unambiguous.
@@ -546,6 +574,10 @@ class ParseOrchestrator:
         """
         show_name = parsed.show_name
         dry_show = await self._find_show(show_name) if show_name else None
+        if dry_show is None and (by_folder := await self._find_show_by_folder(file)) is not None:
+            dry_show, folder = by_folder
+            season = season if season is not None else folder.season
+            show_name = None
         logger.info(
             "[DRY RUN] %s → show=%r S%sE%s confidence=%.2f match=%s",
             file.original_filename,
@@ -855,6 +887,24 @@ class ParseOrchestrator:
                     llm_active=llm_active,
                     sink=sink,
                     remap_groups=remap_groups,
+                )
+            elif (by_folder := await self._find_show_by_folder(file)) is not None:
+                folder_show, folder = by_folder
+                await sink(
+                    "info",
+                    f"Matched {file.original_filename!r} by folder {folder.name!r} "
+                    f"→ {folder_show.title!r}",
+                    {"file_id": file.id, "show_id": folder_show.id, "folder": folder.name},
+                )
+                decided = await self._apply_match(
+                    file,
+                    folder_show,
+                    season if season is not None else folder.season,
+                    episode,
+                    show_name=None,
+                    content_type=parsed.content_type,
+                    llm_active=llm_active,
+                    sink=sink,
                 )
             else:
                 await self._mark_unmatched(file, parsed.show_name, sink)
