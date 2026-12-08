@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, get_args
+from unittest.mock import MagicMock, patch
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -312,7 +313,9 @@ def test_file_and_watchlist_responses_serialize_with_unchanged_json() -> None:
         show=SimpleNamespace(id=2, title="Show"),
         episode=SimpleNamespace(id=3, season_number=1, episode_number=2, name="Ep"),
     )
-    assert FileRead.model_validate(file_row).model_dump(mode="json") == {
+    with patch("jidou.schemas.file_schema.settings", MagicMock(folder_scan_roots=["/r"])):
+        file_json = FileRead.model_validate(file_row).model_dump(mode="json")
+    assert file_json == {
         "id": 1,
         "show_id": 2,
         "episode_id": 3,
@@ -335,6 +338,8 @@ def test_file_and_watchlist_responses_serialize_with_unchanged_json() -> None:
         "updated_at": "2026-01-02T03:04:05Z",
         "show": {"id": 2, "title": "Show"},
         "episode": {"id": 3, "season_number": 1, "episode_number": 2, "name": "Ep"},
+        "folder_name": None,
+        "folder_path": None,
     }
 
     watch_row = SimpleNamespace(
