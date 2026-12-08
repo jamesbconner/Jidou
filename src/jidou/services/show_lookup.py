@@ -91,6 +91,36 @@ async def find_show_by_name(
     return await _find_show_by_season_name(session, name)
 
 
+async def find_show_by_exact_name(session: AsyncSession, name: str) -> Show | None:
+    """Look up a show whose title or alias equals *name*, and nothing looser.
+
+    Unlike :func:`find_show_by_name` this never consults ``season_aliases`` (a season
+    name is not the show's own name and would lose the season), never matches a
+    substring, and never splits ``"<show> - <arc>"`` names. It is one query, so a
+    season-name key on another show cannot hide a real title match.
+
+    Args:
+        session: Active async SQLAlchemy session.
+        name: The name to look up (for example a folder name).
+
+    Returns:
+        The matching show (lowest id on a tie), or None.
+    """
+    normalised = sanitize_alias(name)
+    stmt = (
+        select(Show)
+        .where(
+            or_(
+                Show.aliases.cast(JSONB).contains([normalised]),
+                func.lower(Show.title) == normalised,
+            )
+        )
+        .order_by(Show.id)
+        .limit(1)
+    )
+    return (await session.execute(stmt)).scalars().first()
+
+
 async def _find_show_by_season_name(session: AsyncSession, name: str) -> Show | None:
     """Find the show a ``"<show> - <season name>"`` name belongs to.
 

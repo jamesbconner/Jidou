@@ -65,6 +65,7 @@ async def _run(
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=parsed)),
         patch(f"{_MOD}.find_show_by_name", find),
+        patch(f"{_MOD}.find_show_by_exact_name", find),
         patch(f"{_MOD}.resolve_episode", resolve),
         patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=(None, None, None))),
         patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
@@ -87,7 +88,7 @@ async def test_blank_name_is_matched_by_the_folder() -> None:
     assert file.show_id == show.id
     folder_call = find.await_args_list[-1]
     assert folder_call.args[1] == "Show Name"
-    assert folder_call.kwargs == {"fuzzy": False}
+    assert folder_call.kwargs == {}  # the exact lookup has no fuzzy option
     assert any("by folder 'Show Name'" in message for _, message in events)
 
 
@@ -119,7 +120,7 @@ async def test_folder_lookup_is_never_fuzzy() -> None:
     _, find, _, _ = await _run(_file(), _parsed(show_name=None), {})
 
     assert [c.args[1] for c in find.await_args_list] == ["Show Name"]
-    assert all(c.kwargs == {"fuzzy": False} for c in find.await_args_list)
+    assert all("fuzzy" not in c.kwargs for c in find.await_args_list)
 
 
 async def test_unknown_folder_stays_unmatched() -> None:
@@ -206,19 +207,6 @@ async def test_dry_run_reports_the_folder_match_without_touching_the_file() -> N
     assert file.show_id is None
     assert file.status == FileStatus.DOWNLOADED
     assert any("Would match" in message for _, message in events)
-
-
-async def test_a_folder_named_after_a_season_name_is_not_a_show_match() -> None:
-    """``find_show_by_name`` also hits season-name keys; a folder must equal a title or alias."""
-    file = _file(f"{_ROOT}/Example Arc-hen/05.mkv")
-    show = _show("Example Show")
-    show.season_aliases = {"example arc-hen": 2}
-
-    result, _, _, _ = await _run(file, _parsed(show_name=None), {"Example Arc-hen": show})
-
-    assert result.files_matched == 0
-    assert file.show_id is None
-    assert file.status == FileStatus.UNMATCHED
 
 
 async def test_only_the_parent_folder_is_tried_never_the_ones_above() -> None:

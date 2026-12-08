@@ -30,7 +30,7 @@ from jidou.services.filename_parser import FilenameParseResult, heuristic_se, pa
 from jidou.services.folder_routing import FolderCandidate, folder_candidate
 from jidou.services.llm_service import LLMService
 from jidou.services.path_resolution import auto_local_path_for
-from jidou.services.show_lookup import find_show_by_name
+from jidou.services.show_lookup import find_show_by_exact_name, find_show_by_name
 from jidou.services.specials import SPECIALS_SEASON, wants_specials
 
 logger = logging.getLogger(__name__)
@@ -255,10 +255,8 @@ class ParseOrchestrator:
         candidate = folder_candidate(file.remote_path, self.remote_roots)
         if candidate is None:
             return None
-        show = await find_show_by_name(self.session, candidate.name, fuzzy=False)
-        if show is None or not names_agree(candidate.name, show):
-            return None
-        return show, candidate
+        show = await find_show_by_exact_name(self.session, candidate.name)
+        return None if show is None else (show, candidate)
 
     def _ensure_show_local_path(self, show: Show) -> None:
         """Auto-populate ``show.local_path`` when the content type is unambiguous.
