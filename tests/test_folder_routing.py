@@ -38,13 +38,13 @@ def test_candidate_name(remote_path: str, roots: list[str], expected: str | None
 )
 def test_season_folder_is_skipped_and_gives_the_season(season_folder: str, season: int) -> None:
     got = folder_candidate(f"/r/Show/{season_folder}/05.mkv", ["/r"])
-    assert got == FolderCandidate(name="Show", season=season)
+    assert got == FolderCandidate(name="Show", season=season, path="/r/Show")
 
 
 def test_only_the_nearest_folder_is_a_candidate() -> None:
     """Higher folders (and the drive above a ``/`` root) are never tried."""
     assert folder_candidate("/r/Show/Season 1/Extras/05.mkv", ["/r"]) == FolderCandidate(
-        "Extras", None
+        "Extras", None, "/r/Show/Season 1/Extras"
     )
     assert _name("/home/user/media/Show/05.mkv", ["/"]) == "Show"
 
@@ -56,3 +56,20 @@ def test_a_file_in_a_season_folder_directly_under_the_root_has_no_candidate() ->
 def test_a_folder_that_merely_starts_like_a_season_is_a_candidate() -> None:
     assert _name("/r/Season of Ash/05.mkv", ["/r"]) == "Season of Ash"
     assert _name("/r/S Club 7/05.mkv", ["/r"]) == "S Club 7"
+
+
+@pytest.mark.parametrize(
+    ("remote_path", "roots", "path"),
+    [
+        ("/r//Show//05.mkv", ["/r"], "/r/Show"),
+        ("/data/Show/05.mkv", ["/"], "/data/Show"),
+        ("/r/Show/Season 2/05.mkv", ["/r"], "/r/Show"),
+        ("/r/Show/Season 1/Extras/05.mkv", ["/r"], "/r/Show/Season 1/Extras"),
+    ],
+)
+def test_candidate_path_is_the_full_directory_of_the_folder(
+    remote_path: str, roots: list[str], path: str
+) -> None:
+    found = folder_candidate(remote_path, roots)
+    assert found is not None
+    assert found.path == path

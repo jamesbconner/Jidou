@@ -57,7 +57,7 @@ async def _match_files(
             local_anime_path=settings.local_anime_path,
             local_movie_path=settings.local_movie_path,
             episode_refresher=TMDBEpisodeRefresher(session, TMDBService()),
-            remote_roots=settings.sftp_remote_paths_list or ["/"],
+            remote_roots=settings.folder_scan_roots,
         ).run(dry_run=dry_run, on_progress=on_progress, on_event=on_event)
 
         total_processed = result.files_processed

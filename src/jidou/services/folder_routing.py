@@ -26,10 +26,13 @@ class FolderCandidate:
         name: The folder's own name (not a path).
         season: Season given by the nearest season folder between the file and this
             folder, or ``None`` when there is none.
+        path: The folder's full ``/``-joined directory path (leading ``/``, single
+            slashes), which tells apart same-named folders under different parents.
     """
 
     name: str
     season: int | None
+    path: str
 
 
 def _season_of_folder(name: str) -> int | None:
@@ -76,7 +79,7 @@ def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate 
 
     Examples:
         >>> folder_candidate("/in/Show/Season 2/05.mkv", ["/in"])
-        FolderCandidate(name='Show', season=2)
+        FolderCandidate(name='Show', season=2, path='/in/Show')
     """
     folders = _parts(remote_path)[:-1]
     best: list[str] | None = None
@@ -90,10 +93,13 @@ def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate 
         return None
 
     season: int | None = None
-    for name in reversed(folders[len(best) :]):
+    below_root = folders[len(best) :]
+    for depth in range(len(below_root), 0, -1):
+        name = below_root[depth - 1]
         folder_season = _season_of_folder(name)
         if folder_season is None:
-            return FolderCandidate(name=name, season=season)
+            path = "/" + "/".join([*best, *below_root[:depth]])
+            return FolderCandidate(name=name, season=season, path=path)
         # Season folders are skipped, and the nearest one gives the season.
         season = folder_season if season is None else season
     return None
