@@ -206,3 +206,42 @@ async def test_dry_run_reports_the_folder_match_without_touching_the_file() -> N
     assert file.show_id is None
     assert file.status == FileStatus.DOWNLOADED
     assert any("Would match" in message for _, message in events)
+
+
+async def test_a_folder_named_after_a_season_name_is_not_a_show_match() -> None:
+    """``find_show_by_name`` also hits season-name keys; a folder must equal a title or alias."""
+    file = _file(f"{_ROOT}/Example Arc-hen/05.mkv")
+    show = _show("Example Show")
+    show.season_aliases = {"example arc-hen": 2}
+
+    result, _, _, _ = await _run(file, _parsed(show_name=None), {"Example Arc-hen": show})
+
+    assert result.files_matched == 0
+    assert file.show_id is None
+    assert file.status == FileStatus.UNMATCHED
+
+
+async def test_an_unmapped_arc_folder_under_the_show_is_not_guessed_as_season_one() -> None:
+    file = _file(f"{_ROOT}/Example Show/Example Show - New Arc/05.mkv")
+    show = _show("Example Show")
+
+    result, _, _, _ = await _run(file, _parsed(show_name=None, season=None), {"Example Show": show})
+
+    assert result.files_matched == 0
+    assert file.show_id is None
+    assert file.status == FileStatus.UNMATCHED
+
+
+async def test_the_folder_season_is_kept_on_the_file_when_the_episode_is_missing() -> None:
+    file = _file(f"{_ROOT}/Show Name/Season 3/05.mkv")
+
+    result, _, _, _ = await _run(
+        file,
+        _parsed(show_name=None, season=None, episode=5),
+        {"Show Name": _show()},
+        episode_exists=False,
+    )
+
+    assert result.files_matched == 0
+    assert file.show_id == 10
+    assert file.parsed_season == 3

@@ -187,14 +187,66 @@ class ParseOrchestrator:
         """
         return await find_show_by_name(self.session, parsed_name, fuzzy=True)
 
+    async def _apply_folder_match(
+        self,
+        file: DownloadedFile,
+        show: Show,
+        folder: FolderCandidate,
+        *,
+        season: int | None,
+        episode: int | None,
+        content_type: str | None,
+        llm_active: bool,
+        sink: EventSink,
+    ) -> ParseOutcome:
+        """Match *file* to the show its folder names.
+
+        A season the filename does not give is taken from the folder and kept on
+        ``file.parsed_season``, so it survives a missing episode. No alias is written
+        (the folder already equalled the show's title or an alias).
+
+        Args:
+            file: The file being matched.
+            show: The show the folder names.
+            folder: The folder that named it.
+            season: Parsed season number, if any.
+            episode: Parsed episode number, if any.
+            content_type: Raw parsed content type, used for the show backfill.
+            llm_active: Whether an LLM is configured and available for this run.
+            sink: Event sink.
+
+        Returns:
+            The outcome of :meth:`_apply_match`.
+        """
+        await sink(
+            "info",
+            f"Matched {file.original_filename!r} by folder {folder.name!r} → {show.title!r}",
+            {"file_id": file.id, "show_id": show.id, "folder": folder.name},
+        )
+        if season is None and folder.season is not None:
+            season = file.parsed_season = folder.season
+        return await self._apply_match(
+            file,
+            show,
+            season,
+            episode,
+            show_name=None,
+            content_type=content_type,
+            llm_active=llm_active,
+            sink=sink,
+        )
+
     async def _find_show_by_folder(
         self, file: DownloadedFile
     ) -> tuple[Show, FolderCandidate] | None:
         """Find the show named by one of the folders *file* arrived in.
 
         Folders below the scan root are tried nearest first through the exact
-        (non-fuzzy) lookup, so a folder counts only when it equals a known show's
-        title or alias. Nothing is created and nothing is written.
+        (non-fuzzy) lookup, and a folder counts only when its name equals the found
+        show's title or an alias (``find_show_by_name`` also hits season-name keys,
+        which would lose the season). When a nearer folder is an unmapped arc of the
+        found show, nothing is returned rather than guessing Season 1. Nothing is
+        created and nothing is written.
 
         Args:
             file: The file whose ``remote_path`` is inspected.
@@ -202,10 +254,14 @@ class ParseOrchestrator:
         Returns:
             The show and the folder that named it, or None when no folder does.
         """
+        nearer: list[str] = []
         for candidate in folder_candidates(file.remote_path, self.remote_roots):
             show = await find_show_by_name(self.session, candidate.name, fuzzy=False)
-            if show is not None:
+            if show is not None and names_agree(candidate.name, show):
+                if any(unmapped_arc_label(name, show) is not None for name in nearer):
+                    return None
                 return show, candidate
+            nearer.append(candidate.name)
         return None
 
     def _ensure_show_local_path(self, show: Show) -> None:
@@ -889,19 +945,11 @@ class ParseOrchestrator:
                     remap_groups=remap_groups,
                 )
             elif (by_folder := await self._find_show_by_folder(file)) is not None:
-                folder_show, folder = by_folder
-                await sink(
-                    "info",
-                    f"Matched {file.original_filename!r} by folder {folder.name!r} "
-                    f"→ {folder_show.title!r}",
-                    {"file_id": file.id, "show_id": folder_show.id, "folder": folder.name},
-                )
-                decided = await self._apply_match(
+                decided = await self._apply_folder_match(
                     file,
-                    folder_show,
-                    season if season is not None else folder.season,
-                    episode,
-                    show_name=None,
+                    *by_folder,
+                    season=season,
+                    episode=episode,
                     content_type=parsed.content_type,
                     llm_active=llm_active,
                     sink=sink,
