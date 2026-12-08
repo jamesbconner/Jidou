@@ -1126,3 +1126,52 @@ async def test_match_files_gives_parse_orchestrator_a_tmdb_episode_refresher() -
     assert isinstance(refresher, TMDBEpisodeRefresher)
     assert refresher.session is session
     assert refresher.tmdb is mock_tmdb_cls.return_value
+
+
+async def test_match_task_gives_the_parse_stage_the_scan_roots() -> None:
+    """The folder fallback needs the SFTP scan roots; the worker passes the configured ones."""
+    from jidou.orchestrators.parse_orchestrator import ParseResult
+    from jidou.workers.match_tasks import _match_files
+
+    patcher, captured = _capture_run_task_workflow("jidou.workers.match_tasks")
+    with patcher:
+        await _match_files("tid-roots")
+
+    parse_result = ParseResult(
+        files_processed=0, files_matched=0, files_unmatched=0, files_failed=0, dry_run=False
+    )
+    with (
+        patch("jidou.workers.match_tasks.create_llm_service"),
+        patch("jidou.workers.match_tasks.TMDBService"),
+        patch("jidou.workers.match_tasks.settings") as mock_settings,
+        patch("jidou.workers.match_tasks.ParseOrchestrator") as mock_parse_cls,
+    ):
+        mock_settings.sftp_remote_paths_list = ["/data/incoming"]
+        mock_parse_cls.return_value.run = AsyncMock(return_value=parse_result)
+        await captured["work"](AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock())  # type: ignore[operator]
+
+    assert mock_parse_cls.call_args.kwargs["remote_roots"] == ["/data/incoming"]
+
+
+async def test_match_task_defaults_the_scan_roots_to_slash() -> None:
+    from jidou.orchestrators.parse_orchestrator import ParseResult
+    from jidou.workers.match_tasks import _match_files
+
+    patcher, captured = _capture_run_task_workflow("jidou.workers.match_tasks")
+    with patcher:
+        await _match_files("tid-roots-default")
+
+    parse_result = ParseResult(
+        files_processed=0, files_matched=0, files_unmatched=0, files_failed=0, dry_run=False
+    )
+    with (
+        patch("jidou.workers.match_tasks.create_llm_service"),
+        patch("jidou.workers.match_tasks.TMDBService"),
+        patch("jidou.workers.match_tasks.settings") as mock_settings,
+        patch("jidou.workers.match_tasks.ParseOrchestrator") as mock_parse_cls,
+    ):
+        mock_settings.sftp_remote_paths_list = []
+        mock_parse_cls.return_value.run = AsyncMock(return_value=parse_result)
+        await captured["work"](AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock())  # type: ignore[operator]
+
+    assert mock_parse_cls.call_args.kwargs["remote_roots"] == ["/"]

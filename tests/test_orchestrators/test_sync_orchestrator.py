@@ -1055,3 +1055,27 @@ async def test_run_gives_parse_orchestrator_a_tmdb_episode_refresher():
     assert isinstance(refresher, TMDBEpisodeRefresher)
     assert refresher.session is session
     assert refresher.tmdb is tmdb
+
+
+async def test_run_gives_the_parse_stage_the_scan_roots():
+    """The folder fallback needs the SFTP scan roots the sync is scanning."""
+    session = _make_session()
+    sftp = MagicMock()
+    sftp.max_workers = 4
+
+    with (
+        patch("jidou.orchestrators.sync_orchestrator.TMDBOrchestrator") as mock_tmdb_cls,
+        patch("jidou.orchestrators.sync_orchestrator.ScanOrchestrator") as mock_scan_cls,
+        patch("jidou.orchestrators.sync_orchestrator.DownloadOrchestrator") as mock_dl_cls,
+        patch("jidou.orchestrators.sync_orchestrator.ParseOrchestrator") as mock_parse_cls,
+        patch("jidou.orchestrators.sync_orchestrator.RouteOrchestrator") as mock_route_cls,
+    ):
+        mock_tmdb_cls.return_value.sync_all_shows = AsyncMock(return_value=_make_tmdb_result())
+        mock_scan_cls.return_value.run = AsyncMock(return_value=_make_scan_result())
+        mock_dl_cls.return_value.run = AsyncMock(return_value=_make_download_result())
+        mock_parse_cls.return_value.run = AsyncMock(return_value=_make_parse_result())
+        mock_route_cls.return_value.run = AsyncMock(return_value=_make_route_result())
+
+        await SyncOrchestrator(session, sftp, MagicMock(), remote_paths=["/data/incoming"]).run()
+
+    assert mock_parse_cls.call_args.kwargs["remote_roots"] == ["/data/incoming"]
