@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, test, expect, vi } from 'vitest'
-import { SimilarFilesOffer } from '@/components/resolveFile/SimilarFilesOffer'
+import { SimilarFilesOffer, folderGroup, parsedNameGroup } from '@/components/resolveFile/SimilarFilesOffer'
 import type { FileRead } from '@/types/api'
 
 const file = (id: number, name: string) =>
@@ -12,7 +12,7 @@ function renderOffer(overrides: Partial<React.ComponentProps<typeof SimilarFiles
   const onChange = vi.fn()
   render(
     <SimilarFilesOffer
-      parsedName="Harbor Lights"
+      group={parsedNameGroup('Harbor Lights')}
       files={files}
       total={files.length}
       checkedIds={new Set([2, 3])}
@@ -85,5 +85,27 @@ describe('SimilarFilesOffer', () => {
     renderOffer({ disabled: true })
     fireEvent.click(screen.getByRole('button', { name: 'Review the 2 files' }))
     for (const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled()
+  })
+})
+
+describe('SimilarFilesOffer folder group', () => {
+  test('says unmatched files in the folder, with the plural', () => {
+    renderOffer({ group: folderGroup('Harbor Lights') })
+    expect(
+      screen.getByText(/Also assign 2 other unmatched files in the folder “Harbor Lights”/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/parsed as/)).not.toBeInTheDocument()
+  })
+
+  test('uses the singular for one file', () => {
+    renderOffer({
+      group: folderGroup('Harbor Lights'),
+      files: [files[0]],
+      total: 1,
+      checkedIds: new Set([2]),
+    })
+    expect(
+      screen.getByText(/Also assign 1 other unmatched file in the folder “Harbor Lights”/),
+    ).toBeInTheDocument()
   })
 })
