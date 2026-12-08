@@ -27,7 +27,7 @@ from jidou.services.episode_lookup import resolve_episode
 from jidou.services.episode_match_llm import llm_match_episode
 from jidou.services.episode_tracking import dismiss_orphans_for_file, link_file_to_episode
 from jidou.services.filename_parser import FilenameParseResult, heuristic_se, parse_filename
-from jidou.services.folder_routing import FolderCandidate, folder_candidates
+from jidou.services.folder_routing import FolderCandidate, folder_candidate
 from jidou.services.llm_service import LLMService
 from jidou.services.path_resolution import auto_local_path_for
 from jidou.services.show_lookup import find_show_by_name
@@ -239,30 +239,26 @@ class ParseOrchestrator:
     async def _find_show_by_folder(
         self, file: DownloadedFile
     ) -> tuple[Show, FolderCandidate] | None:
-        """Find the show named by one of the folders *file* arrived in.
+        """Find the show named by the folder *file* sits in.
 
-        Folders below the scan root are tried nearest first through the exact
-        (non-fuzzy) lookup, and a folder counts only when its name equals the found
+        Only the file's own folder (skipping season folders) is tried, through the
+        exact (non-fuzzy) lookup, and it counts only when its name equals the found
         show's title or an alias (``find_show_by_name`` also hits season-name keys,
-        which would lose the season). When a nearer folder is an unmapped arc of the
-        found show, nothing is returned rather than guessing Season 1. Nothing is
-        created and nothing is written.
+        which would lose the season). Nothing is created and nothing is written.
 
         Args:
             file: The file whose ``remote_path`` is inspected.
 
         Returns:
-            The show and the folder that named it, or None when no folder does.
+            The show and the folder that named it, or None when it names none.
         """
-        nearer: list[str] = []
-        for candidate in folder_candidates(file.remote_path, self.remote_roots):
-            show = await find_show_by_name(self.session, candidate.name, fuzzy=False)
-            if show is not None and names_agree(candidate.name, show):
-                if any(unmapped_arc_label(name, show) is not None for name in nearer):
-                    return None
-                return show, candidate
-            nearer.append(candidate.name)
-        return None
+        candidate = folder_candidate(file.remote_path, self.remote_roots)
+        if candidate is None:
+            return None
+        show = await find_show_by_name(self.session, candidate.name, fuzzy=False)
+        if show is None or not names_agree(candidate.name, show):
+            return None
+        return show, candidate
 
     def _ensure_show_local_path(self, show: Show) -> None:
         """Auto-populate ``show.local_path`` when the content type is unambiguous.

@@ -1,7 +1,7 @@
 """ParseOrchestrator falls back to the folder a file arrived in.
 
 When the filename names no show (blank, or a junk name that resolves to nothing),
-the folders below the scan root are tried, nearest first, through the exact
+the file's own folder below the scan root is tried through the exact
 (non-fuzzy) show lookup. A filename that resolves is never overridden.
 """
 
@@ -221,15 +221,34 @@ async def test_a_folder_named_after_a_season_name_is_not_a_show_match() -> None:
     assert file.status == FileStatus.UNMATCHED
 
 
-async def test_an_unmapped_arc_folder_under_the_show_is_not_guessed_as_season_one() -> None:
+async def test_only_the_parent_folder_is_tried_never_the_ones_above() -> None:
     file = _file(f"{_ROOT}/Example Show/Example Show - New Arc/05.mkv")
     show = _show("Example Show")
 
-    result, _, _, _ = await _run(file, _parsed(show_name=None, season=None), {"Example Show": show})
+    result, find, _, _ = await _run(
+        file, _parsed(show_name=None, season=None), {"Example Show": show}
+    )
 
+    assert [c.args[1] for c in find.await_args_list] == ["Example Show - New Arc"]
     assert result.files_matched == 0
     assert file.show_id is None
     assert file.status == FileStatus.UNMATCHED
+
+
+async def test_a_root_of_slash_does_not_walk_up_the_drive() -> None:
+    file = _file("/home/media/Show Name/05.mkv")
+
+    _, find, _, _ = await _run(file, _parsed(show_name=None), {"home": _show("home")}, roots=("/",))
+
+    assert [c.args[1] for c in find.await_args_list] == ["Show Name"]
+
+
+async def test_a_file_directly_in_a_slash_root_is_not_looked_up() -> None:
+    file = _file("/05.mkv")
+
+    _, find, _, _ = await _run(file, _parsed(show_name=None), {}, roots=("/",))
+
+    assert find.await_count == 0
 
 
 async def test_the_folder_season_is_kept_on_the_file_when_the_episode_is_missing() -> None:
