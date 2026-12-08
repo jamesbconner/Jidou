@@ -104,6 +104,11 @@ class Settings(BaseSettings):
         return [p.strip() for p in self.sftp_remote_paths.split(",") if p.strip()]
 
     @property
+    def folder_scan_roots(self) -> list[str]:
+        """Return the scan roots folder matching works below (``/`` when none are configured)."""
+        return self.sftp_remote_paths_list or ["/"]
+
+    @property
     def sftp_noscan_paths_list(self) -> list[str]:
         """Return SFTP_NOSCAN_PATHS as a list, split on commas."""
         return [p.strip() for p in self.sftp_noscan_paths.split(",") if p.strip()]

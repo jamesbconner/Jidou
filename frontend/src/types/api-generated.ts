@@ -1481,6 +1481,10 @@ export interface paths {
          *             value, ignoring case and surrounding whitespace (the same
          *             normalization used when a manual match stores the name as an
          *             alias).
+         *         no_parsed_name: Only return files with no parsed show name (null or blank).
+         *         folder_path: Only return files whose folder (see
+         *             :func:`~jidou.services.folder_routing.folder_candidate`) has exactly this
+         *             full path, so season folders group with their show.
          *         limit: Maximum results to return (1-1000, default 50).
          *         offset: Number of results to skip for pagination.
          *         response: FastAPI response object used to set ``X-Total-Count`` header.
@@ -1491,7 +1495,8 @@ export interface paths {
          *
          *     Raises:
          *         HTTPException: 400 if *status* is not a valid :class:`FileStatus`.
-         *         HTTPException: 422 if *parsed_show_name* is provided but blank.
+         *         HTTPException: 422 if *parsed_show_name* is provided but blank, or *folder_path* is
+         *             blank or not inside a scan root.
          */
         get: operations["list_files_api_files_get"];
         put?: never;
@@ -4167,6 +4172,12 @@ export interface components {
             local_path?: string | null;
             /** @description Content type for routing (tv/anime/movie) */
             content_type?: components["schemas"]["ContentType"] | null;
+            /**
+             * Remember Folder
+             * @description Save the file's folder name as an alias of the show, so later files from that folder match it. Honoured only when the file has no parsed show name.
+             * @default false
+             */
+            remember_folder: boolean;
         };
         /**
          * FilePatch
@@ -4231,6 +4242,16 @@ export interface components {
             updated_at: string;
             show?: components["schemas"]["FileShowBrief"] | null;
             episode?: components["schemas"]["EpisodeBrief"] | null;
+            /**
+             * Folder Name
+             * @description Name of the folder the file sits in (season folders skipped), if any.
+             */
+            readonly folder_name: string | null;
+            /**
+             * Folder Path
+             * @description Full path of that folder, which tells same-named folders apart.
+             */
+            readonly folder_path: string | null;
         };
         /**
          * FileShowBrief
@@ -7396,6 +7417,8 @@ export interface operations {
                 show_ignored?: boolean;
                 duplicates_only?: boolean;
                 parsed_show_name?: string | null;
+                no_parsed_name?: boolean;
+                folder_path?: string | null;
                 limit?: number;
                 offset?: number;
             };

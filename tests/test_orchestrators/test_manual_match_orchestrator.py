@@ -26,6 +26,7 @@ def _make_file(
     original_filename: str = "show.s01e01.mkv",
     local_path: str | None = None,
     parsed_show_name: str | None = None,
+    remote_path: str = "/shows/show.s01e01.mkv",
 ) -> MagicMock:
     f = MagicMock()
     f.id = file_id
@@ -39,6 +40,7 @@ def _make_file(
     f.original_filename = original_filename
     f.local_path = local_path
     f.parsed_show_name = parsed_show_name
+    f.remote_path = remote_path
     return f
 
 
@@ -207,6 +209,92 @@ async def test_match_skips_alias_when_name_missing_or_equals_title(
 
     assert show.aliases is None
     assert show.aliases_sources is None
+
+
+_FOLDER_FILE = "/in/Some Show/Season 1/05.mkv"
+
+
+async def _match_with_folder(
+    f: MagicMock,
+    show: MagicMock,
+    *,
+    remember_folder: bool | None,
+    roots: tuple[str, ...] = ("/in",),
+) -> None:
+    session = _make_session([_exec_result(scalar=show), _exec_result(scalar=None)])
+    payload = {"show_id": show.id}
+    if remember_folder is not None:
+        payload["remember_folder"] = remember_folder
+    await ManualMatchOrchestrator(session, _tmdb_service(), remote_roots=roots).match(
+        f, _payload(**payload)
+    )
+
+
+async def test_remember_folder_adds_the_folder_name_as_a_user_alias() -> None:
+    f = _make_file(remote_path=_FOLDER_FILE)
+    show = _make_show(title="Example Show")
+
+    await _match_with_folder(f, show, remember_folder=True)
+
+    assert show.aliases == ["some show"]
+    assert show.aliases_sources == {"user": ["some show"]}
+
+
+@pytest.mark.parametrize("remember_folder", [None, False])
+async def test_folder_alias_is_not_added_unless_asked(remember_folder: bool | None) -> None:
+    f = _make_file(remote_path=_FOLDER_FILE)
+    show = _make_show(title="Example Show")
+
+    await _match_with_folder(f, show, remember_folder=remember_folder)
+
+    assert show.aliases is None
+
+
+async def test_remember_folder_is_ignored_when_the_file_has_a_parsed_name() -> None:
+    f = _make_file(remote_path=_FOLDER_FILE, parsed_show_name="Example Show Parsed")
+    show = _make_show(title="Example Show")
+
+    await _match_with_folder(f, show, remember_folder=True)
+
+    assert show.aliases == ["example show parsed"]
+
+
+async def test_remember_folder_skips_a_folder_equal_to_the_title() -> None:
+    f = _make_file(remote_path=_FOLDER_FILE)
+    show = _make_show(title="Some Show")
+
+    await _match_with_folder(f, show, remember_folder=True)
+
+    assert show.aliases is None
+
+
+async def test_remember_folder_skips_a_file_directly_in_its_root() -> None:
+    f = _make_file(remote_path="/in/05.mkv")
+    show = _make_show(title="Example Show")
+
+    await _match_with_folder(f, show, remember_folder=True)
+
+    assert show.aliases is None
+
+
+async def test_remember_folder_without_roots_adds_nothing() -> None:
+    f = _make_file(remote_path=_FOLDER_FILE)
+    show = _make_show(title="Example Show")
+
+    await _match_with_folder(f, show, remember_folder=True, roots=())
+
+    assert show.aliases is None
+
+
+async def test_remember_folder_twice_keeps_one_alias() -> None:
+    f = _make_file(remote_path=_FOLDER_FILE)
+    show = _make_show(title="Example Show")
+    show.aliases = ["some show"]
+    show.aliases_sources = {"user": ["some show"]}
+
+    await _match_with_folder(f, show, remember_folder=True)
+
+    assert show.aliases == ["some show"]
 
 
 async def test_match_flushes_before_commit() -> None:

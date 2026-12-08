@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, false, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from jidou.api.dependencies import get_llm_service, get_tmdb
 from jidou.api.file_read_query import reload_file_read, select_file_read
 from jidou.api.lookups import get_or_404, one_or_404
 from jidou.api.query_params import parse_enum_query
+from jidou.config import settings
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, IgnoredReason
 from jidou.orchestrators.manual_match_orchestrator import ManualMatchOrchestrator
@@ -31,13 +32,49 @@ from jidou.services.file_relink import (
     reassign_show,
     relink_episode,
 )
+from jidou.services.folder_routing import ids_in_folder, is_below_scan_root
 from jidou.services.llm_service import LLMService
 from jidou.services.path_transport import decode_path_bytes
+from jidou.services.show_search import escape_like
 from jidou.services.tmdb import TMDBService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/files", tags=["files"])
+
+
+async def _folder_filter(
+    db_session: AsyncSession, filters: list[Any], folder_path: str
+) -> ColumnElement[bool]:
+    """Build the filter for files whose folder has path *folder_path*.
+
+    The database narrows by path prefix (a cheap superset); the exact folder rule
+    is then applied in Python so it is the one the parse stage uses.
+
+    Args:
+        db_session: DB session.
+        filters: Filters already built for the listing.
+        folder_path: Requested folder path.
+
+    Returns:
+        A predicate on the file id (false when no file is in that folder).
+
+    Raises:
+        HTTPException: 422 if *folder_path* is blank or not strictly below a scan
+            root (which also keeps a request from scanning every file).
+    """
+    prefix = folder_path.strip().rstrip("/")
+    if not prefix:
+        raise HTTPException(status_code=422, detail="folder_path must not be blank")
+    roots = settings.folder_scan_roots
+    if not is_below_scan_root(prefix, roots):
+        raise HTTPException(status_code=422, detail="folder_path must be inside a scan root")
+    stmt = select(DownloadedFile.id, DownloadedFile.remote_path).where(
+        *filters, DownloadedFile.remote_path.like(f"{escape_like(prefix)}/%", escape="\\")
+    )
+    rows = (await db_session.execute(stmt)).all()
+    ids = ids_in_folder([(row[0], row[1]) for row in rows], prefix, roots)
+    return DownloadedFile.id.in_(ids) if ids else false()
 
 
 @router.get("", response_model=list[FileRead])
@@ -49,6 +86,8 @@ async def list_files(
     show_ignored: bool = False,
     duplicates_only: bool = False,
     parsed_show_name: str | None = None,
+    no_parsed_name: bool = False,
+    folder_path: str | None = None,
     limit: int = Query(default=50, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
@@ -68,6 +107,10 @@ async def list_files(
             value, ignoring case and surrounding whitespace (the same
             normalization used when a manual match stores the name as an
             alias).
+        no_parsed_name: Only return files with no parsed show name (null or blank).
+        folder_path: Only return files whose folder (see
+            :func:`~jidou.services.folder_routing.folder_candidate`) has exactly this
+            full path, so season folders group with their show.
         limit: Maximum results to return (1-1000, default 50).
         offset: Number of results to skip for pagination.
         response: FastAPI response object used to set ``X-Total-Count`` header.
@@ -78,7 +121,8 @@ async def list_files(
 
     Raises:
         HTTPException: 400 if *status* is not a valid :class:`FileStatus`.
-        HTTPException: 422 if *parsed_show_name* is provided but blank.
+        HTTPException: 422 if *parsed_show_name* is provided but blank, or *folder_path* is
+            blank or not inside a scan root.
     """
     filters = []
 
@@ -102,6 +146,12 @@ async def list_files(
         if not wanted:
             raise HTTPException(status_code=422, detail="parsed_show_name must not be blank")
         filters.append(func.lower(func.trim(DownloadedFile.parsed_show_name)) == wanted)
+
+    if no_parsed_name:
+        filters.append(func.trim(func.coalesce(DownloadedFile.parsed_show_name, "")) == "")
+
+    if folder_path is not None:
+        filters.append(await _folder_filter(db_session, filters, folder_path))
 
     total = await db_session.scalar(
         select(func.count()).select_from(DownloadedFile).where(*filters)
@@ -441,6 +491,8 @@ async def manual_match_file(
             f"only {', '.join(s.value for s in matchable)} files can be matched",
         )
 
-    matched = await ManualMatchOrchestrator(db_session, tmdb, llm).match(file, payload)
+    matched = await ManualMatchOrchestrator(
+        db_session, tmdb, llm, remote_roots=settings.folder_scan_roots
+    ).match(file, payload)
     # The orchestrator commits; re-select so the response carries show/episode.
     return await reload_file_read(db_session, DownloadedFile.id == matched.id)

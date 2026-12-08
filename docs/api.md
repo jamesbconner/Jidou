@@ -190,7 +190,7 @@ Replaces every `Episode` row for the show with the chosen grouping's episodes. P
 | GET | `/api/files/{id}/tmdb-suggestions` | TMDB search results seeded from the file's `parsed_show_name`, for the Resolve modal |
 | PATCH | `/api/files/{id}` | Correct `show_id`, `episode_id`, `status`, or `error_message` |
 | POST | `/api/files/{id}/ignore` | Manually exclude an `unmatched`/`error` file from matching forever (kept, not deleted, so it's never re-downloaded) |
-| POST | `/api/files/{id}/match` | Manually assign a show; runs heuristic S/E detection |
+| POST | `/api/files/{id}/match` | Manually assign a show; runs heuristic S/E detection. `remember_folder: true` also saves the file's folder name as an alias of the show (only when the file has no parsed name and the folder differs from the show's title) |
 
 **Query parameters for `GET /api/files`:**
 
@@ -201,10 +201,14 @@ Replaces every `Episode` row for the show with the chosen grouping's episodes. P
 | `search` | string | Substring match on `original_filename` |
 | `show_ignored` | bool | Include `ignored` files (excluded by default); only applies when `status` is unset |
 | `parsed_show_name` | string | Only files whose `parsed_show_name` equals this value, ignoring case and surrounding whitespace (the same normalization used for manual-match aliases). A blank value is a 422. |
+| `no_parsed_name` | bool | Only files with no parsed show name (null or blank) |
+| `folder_path` | string | Only files whose folder has exactly this full path (the file's parent folder below the scan root, with season folders skipped; `folder_path` on each file response). A blank value, or a path that is not inside a scan root, is a 422. |
 | `limit` | int | Max results (1–1000, default 50) |
 | `offset` | int | Pagination offset |
 
 **Response headers:** `X-Total-Count` contains the total matching record count for pagination.
+
+File responses include read-only `folder_name` and `folder_path`: the folder the file sits in (its parent folder below the scan root, with season folders skipped) and that folder's full path, both `null` when the file has no folder below its scan root.
 
 `missing` is a `FileStatus` reached when a previously-known file's `local_path` no longer exists on disk (renamed/moved/deleted outside the app) — a **Scan Local Files** reconciliation pass sets it, and clears it back to `unmatched`/`matched` if the file reappears at the same path.
 

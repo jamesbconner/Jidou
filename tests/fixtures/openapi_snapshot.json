@@ -1614,6 +1614,12 @@
             "description": "Local filesystem root for this show (required when creating via tmdb_id)",
             "title": "Local Path"
           },
+          "remember_folder": {
+            "default": false,
+            "description": "Save the file's folder name as an alias of the show, so later files from that folder match it. Honoured only when the file has no parsed show name.",
+            "title": "Remember Folder",
+            "type": "boolean"
+          },
           "show_id": {
             "anyOf": [
               {
@@ -1764,6 +1770,32 @@
             "title": "File Size",
             "type": "integer"
           },
+          "folder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name of the folder the file sits in (season folders skipped), if any.",
+            "readOnly": true,
+            "title": "Folder Name"
+          },
+          "folder_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Full path of that folder, which tells same-named folders apart.",
+            "readOnly": true,
+            "title": "Folder Path"
+          },
           "hash_sha256": {
             "anyOf": [
               {
@@ -1910,7 +1942,9 @@
           "file_size",
           "status",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "folder_name",
+          "folder_path"
         ],
         "title": "FileRead",
         "type": "object"
@@ -7473,7 +7507,7 @@
     },
     "/api/files": {
       "get": {
-        "description": "List tracked downloaded files with optional filters.\n\nArgs:\n    status: Filter by file status (``discovered``, ``downloaded``, etc.).\n    show_id: Filter by matched show ID.\n    search: Case-insensitive substring match on ``original_filename``.\n    show_ignored: When *status* is unset, include ``ignored`` files in the\n        unfiltered result. Has no effect when *status* is explicitly\n        provided \u2014 an explicit filter always wins.\n    duplicates_only: Only return files flagged as duplicates of an\n        earlier file for the same episode (``duplicate_of_file_id`` set).\n    parsed_show_name: Only return files whose parsed show name equals this\n        value, ignoring case and surrounding whitespace (the same\n        normalization used when a manual match stores the name as an\n        alias).\n    limit: Maximum results to return (1-1000, default 50).\n    offset: Number of results to skip for pagination.\n    response: FastAPI response object used to set ``X-Total-Count`` header.\n    db_session: DB session (injected).\n\nReturns:\n    List of files ordered by creation time descending.\n\nRaises:\n    HTTPException: 400 if *status* is not a valid :class:`FileStatus`.\n    HTTPException: 422 if *parsed_show_name* is provided but blank.",
+        "description": "List tracked downloaded files with optional filters.\n\nArgs:\n    status: Filter by file status (``discovered``, ``downloaded``, etc.).\n    show_id: Filter by matched show ID.\n    search: Case-insensitive substring match on ``original_filename``.\n    show_ignored: When *status* is unset, include ``ignored`` files in the\n        unfiltered result. Has no effect when *status* is explicitly\n        provided \u2014 an explicit filter always wins.\n    duplicates_only: Only return files flagged as duplicates of an\n        earlier file for the same episode (``duplicate_of_file_id`` set).\n    parsed_show_name: Only return files whose parsed show name equals this\n        value, ignoring case and surrounding whitespace (the same\n        normalization used when a manual match stores the name as an\n        alias).\n    no_parsed_name: Only return files with no parsed show name (null or blank).\n    folder_path: Only return files whose folder (see\n        :func:`~jidou.services.folder_routing.folder_candidate`) has exactly this\n        full path, so season folders group with their show.\n    limit: Maximum results to return (1-1000, default 50).\n    offset: Number of results to skip for pagination.\n    response: FastAPI response object used to set ``X-Total-Count`` header.\n    db_session: DB session (injected).\n\nReturns:\n    List of files ordered by creation time descending.\n\nRaises:\n    HTTPException: 400 if *status* is not a valid :class:`FileStatus`.\n    HTTPException: 422 if *parsed_show_name* is provided but blank, or *folder_path* is\n        blank or not inside a scan root.",
         "operationId": "list_files_api_files_get",
         "parameters": [
           {
@@ -7504,6 +7538,22 @@
           },
           {
             "in": "query",
+            "name": "folder_path",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder Path"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -7512,6 +7562,16 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "no_parsed_name",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "No Parsed Name",
+              "type": "boolean"
             }
           },
           {

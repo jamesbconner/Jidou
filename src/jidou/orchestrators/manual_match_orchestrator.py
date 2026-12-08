@@ -1,6 +1,7 @@
 """Orchestrator for manually matching a downloaded file to a show/episode."""
 
 import logging
+from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,7 @@ from jidou.services.episode_tracking import (
     mark_episode_tracked,
 )
 from jidou.services.filename_parser import heuristic_se
+from jidou.services.folder_routing import folder_candidate
 from jidou.services.llm_service import LLMService
 from jidou.services.tmdb import TMDBService
 from jidou.services.tmdb_mapping import build_show_fields, fetch_show_metadata, stamp_refreshed
@@ -64,14 +66,21 @@ class ManualMatchOrchestrator:
         tmdb: TMDB service used to look up and sync shows created on demand.
         llm: Optional LLM service, used for alias generation on newly
             created shows.
+        remote_roots: Configured scan roots, used to find the folder a file sits in
+            when the request asks to remember it.
     """
 
     def __init__(
-        self, session: AsyncSession, tmdb: TMDBService, llm: LLMService | None = None
+        self,
+        session: AsyncSession,
+        tmdb: TMDBService,
+        llm: LLMService | None = None,
+        remote_roots: Sequence[str] = (),
     ) -> None:
         self.session = session
         self.tmdb = tmdb
         self.llm = llm
+        self.remote_roots = tuple(remote_roots)
 
     async def match(self, file: DownloadedFile, payload: FileMatchRequest) -> DownloadedFile:
         """Execute the manual-match pipeline and return the updated file.
@@ -102,7 +111,7 @@ class ManualMatchOrchestrator:
                 "provide local_path or set it via PATCH /shows/{id}/paths"
             )
 
-        await self._assign(file, show)
+        await self._assign(file, show, remember_folder=payload.remember_folder)
         return file
 
     async def _reset(self, file: DownloadedFile) -> DownloadedFile:
@@ -319,12 +328,40 @@ class ManualMatchOrchestrator:
             file.id,
         )
 
-    async def _assign(self, file: DownloadedFile, show: Show) -> None:
+    def _add_folder_alias(self, file: DownloadedFile, show: Show) -> None:
+        """Record the folder *file* sits in as an alias of *show*.
+
+        Only for a file with no parsed name (a named file already teaches its parsed
+        name). A folder equal to the show's title is skipped, as is a file with no
+        folder below its scan root.
+
+        Args:
+            file: The file being assigned.
+            show: The show it is assigned to (mutated in place).
+        """
+        if (file.parsed_show_name or "").strip():
+            return
+        folder = folder_candidate(file.remote_path, self.remote_roots)
+        if folder is None or sanitize_alias(folder.name) == sanitize_alias(show.title):
+            return
+        add_alias(show, folder.name)
+        logger.info(
+            "Added alias %r to show id=%d (%s) from the folder of file id=%d",
+            sanitize_alias(folder.name),
+            show.id,
+            show.title,
+            file.id,
+        )
+
+    async def _assign(
+        self, file: DownloadedFile, show: Show, *, remember_folder: bool = False
+    ) -> None:
         """Assign *file* to *show*, resolve its episode, and clean up tracking.
 
         Args:
             file: The DownloadedFile to assign (mutated in place).
             show: The resolved Show to assign the file to.
+            remember_folder: Also save the file's folder name as an alias of *show*.
         """
         # Capture the previously linked episode before clearing it.  We always
         # capture regardless of whether the show changes so that same-show
@@ -372,6 +409,8 @@ class ManualMatchOrchestrator:
         # UNMATCHED again. A manual match is an explicit human decision, so
         # unlike the parse pipeline there is no fuzzy-hit guard here.
         self._add_parsed_name_alias(file, show)
+        if remember_folder:
+            self._add_folder_alias(file, show)
 
         # Clear stale tracking on the old episode only when the episode actually
         # changed.  Running this after the heuristic avoids falsely clearing
