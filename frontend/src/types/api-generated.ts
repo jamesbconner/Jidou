@@ -3615,12 +3615,18 @@ export interface components {
         };
         /** Body_import_database_api_import_database_post */
         Body_import_database_api_import_database_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_import_text_api_import_text_post */
         Body_import_text_api_import_text_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Content Type
