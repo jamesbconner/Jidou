@@ -1146,7 +1146,7 @@ async def test_match_task_gives_the_parse_stage_the_scan_roots() -> None:
         patch("jidou.workers.match_tasks.settings") as mock_settings,
         patch("jidou.workers.match_tasks.ParseOrchestrator") as mock_parse_cls,
     ):
-        mock_settings.sftp_remote_paths_list = ["/data/incoming"]
+        mock_settings.folder_scan_roots = ["/data/incoming"]
         mock_parse_cls.return_value.run = AsyncMock(return_value=parse_result)
         await captured["work"](AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock())  # type: ignore[operator]
 
@@ -1170,7 +1170,7 @@ async def test_match_task_defaults_the_scan_roots_to_slash() -> None:
         patch("jidou.workers.match_tasks.settings") as mock_settings,
         patch("jidou.workers.match_tasks.ParseOrchestrator") as mock_parse_cls,
     ):
-        mock_settings.sftp_remote_paths_list = []
+        mock_settings.folder_scan_roots = ["/"]
         mock_parse_cls.return_value.run = AsyncMock(return_value=parse_result)
         await captured["work"](AsyncMock(), AsyncMock(), AsyncMock(), AsyncMock())  # type: ignore[operator]
 

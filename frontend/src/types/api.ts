@@ -87,7 +87,10 @@ export type FileRead = Omit<
 
 export type ContentType = components['schemas']['ContentType']
 
-export type FileMatchRequest = components['schemas']['FileMatchRequest']
+// The generator marks a defaulted field required; as a request it is optional.
+export type FileMatchRequest = Omit<components['schemas']['FileMatchRequest'], 'remember_folder'> & {
+  remember_folder?: boolean
+}
 
 export interface TmdbSuggestion {
   tmdb_id: number

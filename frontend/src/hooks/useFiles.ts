@@ -5,7 +5,7 @@ import { showKeys } from '@/hooks/useShows'
 import { invalidateShowsAndFiles } from '@/hooks/invalidation'
 import type { FileRead, FileMatchRequest, FileStatus, TmdbSuggestionsResponse } from '@/types/api'
 
-interface FilesListParams {
+export interface FilesListParams {
   status?: FileStatus
   limit: number
   offset: number
@@ -15,6 +15,10 @@ interface FilesListParams {
   duplicatesOnly?: boolean
   /** Only files whose parsed show name equals this (case- and edge-space-insensitive). */
   parsedShowName?: string
+  /** Only files with no parsed show name (null or blank). */
+  noParsedName?: boolean
+  /** Only files whose folder has exactly this full path (season folders group with their show). */
+  folderPath?: string
 }
 
 export const fileKeys = {
@@ -30,6 +34,8 @@ export const fileKeys = {
       params.showIgnored ?? false,
       params.duplicatesOnly ?? false,
       params.parsedShowName ?? '',
+      params.noParsedName ?? false,
+      params.folderPath ?? '',
     ] as const,
   detail: (id: number) => [...fileKeys.all, 'detail', id] as const,
 }
@@ -48,6 +54,8 @@ export function useFiles(params: FilesListParams, options: { enabled?: boolean }
     showIgnored = false,
     duplicatesOnly = false,
     parsedShowName,
+    noParsedName = false,
+    folderPath,
   } = params
   const qs = new URLSearchParams()
   if (status) qs.set('status', status)
@@ -55,6 +63,8 @@ export function useFiles(params: FilesListParams, options: { enabled?: boolean }
   if (showIgnored) qs.set('show_ignored', 'true')
   if (duplicatesOnly) qs.set('duplicates_only', 'true')
   if (parsedShowName) qs.set('parsed_show_name', parsedShowName)
+  if (noParsedName) qs.set('no_parsed_name', 'true')
+  if (folderPath) qs.set('folder_path', folderPath)
   qs.set('limit', String(limit))
   qs.set('offset', String(offset))
   return useQuery({

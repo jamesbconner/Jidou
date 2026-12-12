@@ -311,6 +311,8 @@ describe('ResolveFileModal similar files', () => {
     hold?: boolean
     /** Hold the similar-files list response until `releaseFiles` is called. */
     holdFiles?: boolean
+    /** The file being resolved; the list route returns it first, as the server does. */
+    current?: FileRead
   }
 
   function mockSimilarApi({
@@ -320,6 +322,7 @@ describe('ResolveFileModal similar files', () => {
     failMatch = {},
     hold = false,
     holdFiles = false,
+    current = unmatchedFile,
   }: SimilarRoutes) {
     const matches: { id: number; body: Record<string, unknown> }[] = []
     let release: () => void = () => {}
@@ -340,7 +343,7 @@ describe('ResolveFileModal similar files', () => {
       if (url.startsWith('/api/files?')) {
         if (holdFiles) await filesGate
         // The route returns the current file too: it is unmatched with the same parsed name.
-        return mockResponse([unmatchedFile, ...others], 200, total ?? others.length + 1)
+        return mockResponse([current, ...others], 200, total ?? others.length + 1)
       }
       if (url === '/api/config') return mockResponse(config)
       if (url.startsWith('/api/shows/search?')) return mockResponse(local)
@@ -524,5 +527,111 @@ describe('ResolveFileModal similar files', () => {
 
     release()
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  describe('folder group', () => {
+    const folderFile = {
+      id: 100,
+      original_filename: '05.mkv',
+      status: 'unmatched',
+      parsed_show_name: null,
+      folder_name: 'Show',
+      folder_path: '/r/Show',
+    } as unknown as FileRead
+    const inFolder = (id: number) =>
+      ({
+        id,
+        original_filename: `${id - 99 + 5}.mkv`,
+        status: 'unmatched',
+        parsed_show_name: null,
+        folder_name: 'Show',
+        folder_path: '/r/Show',
+      }) as unknown as FileRead
+
+    test('offers the other unnamed files of the folder and asks only for that folder', async () => {
+      mockSimilarApi({ current: folderFile, others: [inFolder(101), inFolder(102)] })
+      renderModal(folderFile)
+
+      await screen.findByText(/Also assign 2 other unmatched files in the folder “Show”/)
+      expect(filesRequests()).toEqual([
+        '/api/files?status=unmatched&no_parsed_name=true&folder_path=%2Fr%2FShow&limit=200&offset=0',
+      ])
+    })
+
+    test('shows the unchecked remember checkbox even when no other file is in the folder', async () => {
+      mockSimilarApi({ current: folderFile, others: [] })
+      renderModal(folderFile)
+
+      const box = await screen.findByRole('checkbox', { name: /Remember the folder “Show” for this show/ })
+      expect(box).not.toBeChecked()
+      expect(screen.queryByText(/Also assign/)).not.toBeInTheDocument()
+    })
+
+    test('a file with a parsed name gets the parsed-name offer and no remember checkbox', async () => {
+      mockSimilarApi({ others: [similar(101)] })
+      renderModal({ ...unmatchedFile, folder_name: 'Show', folder_path: '/r/Show' } as FileRead)
+
+      await screen.findByText(/Also assign 1 other file parsed as/)
+      expect(screen.queryByRole('checkbox', { name: /Remember the folder/ })).not.toBeInTheDocument()
+      expect(filesRequests()[0]).toContain('parsed_show_name=Example+Show')
+    })
+
+    test('a file with no folder shows neither offer nor checkbox', async () => {
+      mockSimilarApi({ others: [] })
+      renderModal({ ...folderFile, folder_name: null, folder_path: null } as FileRead)
+      await screen.findByRole('button', { name: /Brand New Show/ })
+
+      expect(filesRequests()).toEqual([])
+      expect(screen.queryByRole('checkbox', { name: /Remember the folder/ })).not.toBeInTheDocument()
+    })
+
+    test('confirming with the box checked sends remember_folder once, then show_id for the rest', async () => {
+      const { matches } = mockSimilarApi({
+        current: folderFile,
+        others: [inFolder(101), inFolder(102)],
+      })
+      const onClose = vi.fn()
+      renderModal(folderFile, onClose)
+      await screen.findByText(/Also assign 2 other unmatched files/)
+      await pickBrandNew()
+      fireEvent.click(screen.getByRole('checkbox', { name: /Remember the folder “Show”/ }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm match for 3 files' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+      expect(matches.map((m) => m.id)).toEqual([100, 101, 102])
+      expect(matches[0].body).toMatchObject({ tmdb_id: 900, remember_folder: true })
+      expect(matches[1].body).toEqual({ show_id: 42 })
+      expect(matches[2].body).toEqual({ show_id: 42 })
+    })
+
+    test('confirming with the box unchecked sends no remember_folder key', async () => {
+      const { matches } = mockSimilarApi({ current: folderFile, others: [] })
+      const onClose = vi.fn()
+      renderModal(folderFile, onClose)
+      await pickBrandNew()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm match' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+      expect(matches[0].body).not.toHaveProperty('remember_folder')
+    })
+
+    test('a library pick also carries remember_folder when checked', async () => {
+      const { matches } = mockSimilarApi({ current: folderFile, others: [], local: [localShow] })
+      const onClose = vi.fn()
+      renderModal(folderFile, onClose)
+      // A file with no name has no automatic library suggestion; the operator searches.
+      fireEvent.change(await screen.findByPlaceholderText('Search TMDB...'), {
+        target: { value: 'Example' },
+      })
+      fireEvent.click(await screen.findByText('Example Show (2019)'))
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Remember the folder “Show”/ }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm match' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+      expect(matches[0].body).toEqual({ show_id: 7, remember_folder: true })
+    })
   })
 })

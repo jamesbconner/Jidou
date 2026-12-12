@@ -6,8 +6,9 @@ import { AssignResult } from '@/components/resolveFile/AssignResult'
 import { CandidateList } from '@/components/resolveFile/CandidateList'
 import { ResolveConfirm } from '@/components/resolveFile/ResolveConfirm'
 import { SimilarFilesOffer } from '@/components/resolveFile/SimilarFilesOffer'
+import { RememberFolderOption } from '@/components/resolveFile/RememberFolderOption'
+import { useResolveGroup } from '@/components/resolveFile/useResolveGroup'
 import { useResolveSubmit } from '@/components/resolveFile/useResolveSubmit'
-import { useSimilarFiles } from '@/components/resolveFile/useSimilarFiles'
 import {
   deriveSearchMode,
   useResolveCandidates,
@@ -71,8 +72,8 @@ export function ResolveFileModal({ file, onClose }: Props) {
 
   const libraryIndex = useLibraryIndex()
 
-  const similar = useSimilarFiles(file)
-  const submit = useResolveSubmit({ file, others: similar.checkedFiles, onDone: onClose })
+  const group = useResolveGroup(file)
+  const submit = useResolveSubmit({ file, others: group.checkedFiles, onDone: onClose })
   // Closing is blocked while a multi-file sequence runs, so it is never abandoned half-sent.
   const guardedClose = submit.close
 
@@ -104,7 +105,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
   const selectedTitle = selectedLocal?.title ?? selected?.title ?? null
   const selectedYear = year(selectedLocal?.release_date ?? selected?.first_air_date)
   const canConfirm = canConfirmMatch(
-    submit.pending || similar.isLoading,
+    submit.pending || group.isLoading,
     existing,
     Boolean(selected && folderName.trim() && config),
   )
@@ -112,7 +113,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
   function handleConfirm() {
     if (existing) {
       if (!existing.local_path) return
-      submit.submit({ show_id: existing.id })
+      submit.submit({ show_id: existing.id, ...group.matchOptions })
       return
     }
     if (!selected || !config) return
@@ -126,6 +127,7 @@ export function ResolveFileModal({ file, onClose }: Props) {
         : undefined,
       local_path: containerPath,
       content_type: contentType,
+      ...group.matchOptions,
     })
   }
 
@@ -161,13 +163,22 @@ export function ResolveFileModal({ file, onClose }: Props) {
           <FileInfo file={file} />
 
           <SimilarFilesOffer
-            parsedName={similar.parsedName}
-            files={similar.files}
-            total={similar.total}
-            checkedIds={similar.checkedIds}
-            onChange={similar.setChecked}
+            group={group.offerGroup}
+            files={group.files}
+            total={group.total}
+            checkedIds={group.checkedIds}
+            onChange={group.setChecked}
             disabled={submit.pending}
           />
+
+          {group.folderName !== null && (
+            <RememberFolderOption
+              folderName={group.folderName}
+              checked={group.rememberFolder}
+              onChange={group.setRememberFolder}
+              disabled={submit.pending}
+            />
+          )}
 
           <LocalMatches
             loading={localLoading}

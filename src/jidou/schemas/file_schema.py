@@ -2,11 +2,13 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
+from jidou.config import settings
 from jidou.models.downloaded_file import FileStatus, IgnoredReason, MatchedBy
 from jidou.models.show import ContentType
 from jidou.schemas._base import MediaType, ORMModel, RequestModel
+from jidou.services.folder_routing import FolderCandidate, folder_candidate
 
 
 class FileShowBrief(ORMModel):
@@ -53,6 +55,23 @@ class FileRead(ORMModel):
     show: FileShowBrief | None = None
     episode: EpisodeBrief | None = None
 
+    def _folder(self) -> FolderCandidate | None:
+        return folder_candidate(self.remote_path, settings.folder_scan_roots)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def folder_name(self) -> str | None:
+        """Name of the folder the file sits in (season folders skipped), if any."""
+        found = self._folder()
+        return None if found is None else found.name
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def folder_path(self) -> str | None:
+        """Full path of that folder, which tells same-named folders apart."""
+        found = self._folder()
+        return None if found is None else found.path
+
 
 class FileMatchRequest(RequestModel):
     """Request body for assigning a show to an unmatched file.
@@ -83,6 +102,13 @@ class FileMatchRequest(RequestModel):
     content_type: ContentType | None = Field(
         default=None,
         description="Content type for routing (tv/anime/movie)",
+    )
+    remember_folder: bool = Field(
+        default=False,
+        description=(
+            "Save the file's folder name as an alias of the show, so later files from "
+            "that folder match it. Honoured only when the file has no parsed show name."
+        ),
     )
 
 

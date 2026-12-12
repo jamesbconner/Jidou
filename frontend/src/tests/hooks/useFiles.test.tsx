@@ -90,3 +90,53 @@ describe('useFiles parsedShowName', () => {
     await waitFor(() => expect(result.current.data?.data[0]).toMatchObject({ id: 2 }))
   })
 })
+
+describe('useFiles folder filters', () => {
+  test('sends no_parsed_name and folder_path with the other filters', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(mockResponse([], 0))
+    const { result } = renderHook(
+      () =>
+        useFiles({
+          status: 'unmatched',
+          noParsedName: true,
+          folderPath: '/r/Show',
+          limit: 200,
+          offset: 0,
+        }),
+      { wrapper: makeWrapper() },
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    const params = new URL(requestedUrl(), 'http://localhost').searchParams
+    expect(params.get('status')).toBe('unmatched')
+    expect(params.get('no_parsed_name')).toBe('true')
+    expect(params.get('folder_path')).toBe('/r/Show')
+  })
+
+  test('omits both when not provided', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(mockResponse([], 0))
+    const { result } = renderHook(() => useFiles({ limit: 50, offset: 0 }), {
+      wrapper: makeWrapper(),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(requestedUrl()).not.toContain('no_parsed_name')
+    expect(requestedUrl()).not.toContain('folder_path')
+  })
+
+  test('different folders use different cache entries', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(mockResponse([{ id: 1 }], 1))
+      .mockResolvedValueOnce(mockResponse([{ id: 2 }], 1))
+    let folderPath = '/r/Show'
+    const { result, rerender } = renderHook(
+      () => useFiles({ status: 'unmatched', noParsedName: true, folderPath, limit: 200, offset: 0 }),
+      { wrapper: makeWrapper() },
+    )
+    await waitFor(() => expect(result.current.data?.data[0]).toMatchObject({ id: 1 }))
+
+    folderPath = '/r/Other'
+    rerender()
+    await waitFor(() => expect(result.current.data?.data[0]).toMatchObject({ id: 2 }))
+  })
+})

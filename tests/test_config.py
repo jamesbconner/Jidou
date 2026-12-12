@@ -44,3 +44,12 @@ def test_settings_download_stale_downloading_default() -> None:
     """Stale-DOWNLOADING reclaim threshold defaults to one hour."""
     default = Settings(_env_file=None)
     assert default.download_stale_downloading_seconds == 3600
+
+
+def test_folder_scan_roots_default_to_the_filesystem_root() -> None:
+    assert Settings(_env_file=None, sftp_remote_paths="").folder_scan_roots == ["/"]
+
+
+def test_folder_scan_roots_are_the_configured_remote_paths() -> None:
+    configured = Settings(_env_file=None, sftp_remote_paths="/a, /b/c")
+    assert configured.folder_scan_roots == ["/a", "/b/c"]
