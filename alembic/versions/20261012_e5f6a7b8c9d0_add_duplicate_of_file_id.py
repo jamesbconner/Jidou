@@ -17,6 +17,8 @@ down_revision: str | Sequence[str] | None = "d4e5f6a7b8c9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+__all__ = ["branch_labels", "depends_on", "down_revision", "revision"]
+
 # PostgreSQL's default name for this constraint, spelled out so the
 # downgrade can drop it by name.
 _FK_NAME = "downloaded_files_duplicate_of_file_id_fkey"
