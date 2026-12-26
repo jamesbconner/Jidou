@@ -344,6 +344,9 @@ exports[`RSS characterization > changing every filter control persists and is re
 <button class="px-3 py-1 text-xs rounded-full border font-medium transition-colors border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-500">Activate (0)</button>
 </div>
 <div class="ml-auto flex gap-2">
+<label class="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300" title="Fetch live from TMDB instead of using cached responses, which can be days old">
+<input type="checkbox">Bypass cache</label>
+<button class="btn px-4 py-2 text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" title="Re-fetch TMDB metadata for the shows behind these recommendations">Sync shows</button>
 <button class="btn px-4 py-2 text-sm border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800">Refresh</button>
 <button disabled="" class="px-3 py-1.5 text-sm rounded bg-[var(--color-ocean-600)] text-white hover:bg-[var(--color-ocean-700)] dark:hover:bg-[var(--color-ocean-500)] disabled:opacity-50">Accept all (0)</button>
 </div>

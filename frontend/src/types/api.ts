@@ -274,6 +274,7 @@ export type RssSubscriptionUpdate = components['schemas']['RssSubscriptionUpdate
 export type RssRegexSuggestion = components['schemas']['RssRegexSuggestion']
 
 export type RssSubscriptionRecommendation = components['schemas']['RssSubscriptionRecommendation']
+export type RssRecommendationSyncResult = components['schemas']['RssRecommendationSyncResult']
 
 export type RssSubscriptionBulkPatchItem = components['schemas']['RssSubscriptionBulkPatchItem']
 

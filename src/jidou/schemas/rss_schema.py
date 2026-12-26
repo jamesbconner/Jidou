@@ -165,6 +165,14 @@ class RssSubscriptionRecommendation(RssSubscriptionRead):
     recommendation: Literal["activate", "deactivate"]
 
 
+class RssRecommendationSyncResult(BaseModel):
+    """Outcome of syncing the shows behind the current recommendations."""
+
+    shows_checked: int
+    shows_updated: int
+    shows_failed: int
+
+
 class RssSubscriptionBulkPatchItem(RequestModel):
     """Single item in a bulk-patch request."""
 

@@ -3050,6 +3050,30 @@
         "title": "RssFeedUpdate",
         "type": "object"
       },
+      "RssRecommendationSyncResult": {
+        "description": "Outcome of syncing the shows behind the current recommendations.",
+        "properties": {
+          "shows_checked": {
+            "title": "Shows Checked",
+            "type": "integer"
+          },
+          "shows_failed": {
+            "title": "Shows Failed",
+            "type": "integer"
+          },
+          "shows_updated": {
+            "title": "Shows Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shows_checked",
+          "shows_updated",
+          "shows_failed"
+        ],
+        "title": "RssRecommendationSyncResult",
+        "type": "object"
+      },
       "RssRegexSuggestRequest": {
         "additionalProperties": false,
         "description": "Optional unsaved context for an LLM regex suggestion.\n\nAttributes:\n    feed_id: Feed currently selected in the edit form. When the field is\n        present it overrides the subscription's persisted feed for hint\n        lookup (``None`` means \"no feed\"); when omitted the persisted feed\n        is used.\n    previous: Earlier ``regex_include`` suggestions from this session. When\n        non-empty the request is a re-suggest: the LLM cache is bypassed and\n        the model is told not to repeat these.",
@@ -9686,6 +9710,66 @@
           }
         },
         "summary": "Get Subscription Recommendations",
+        "tags": [
+          "rss"
+        ]
+      }
+    },
+    "/api/rss/subscriptions/recommendations/sync": {
+      "post": {
+        "description": "Refresh TMDB metadata for the shows behind the current recommendations.\n\nThe stored ``Show.status`` can lag TMDB (e.g. an ``Ended`` show renewed for\na new season), which makes a recommendation wrong. This refreshes only the\nshows that currently produce a recommendation, through the shared rate\nlimiter. Re-fetch the recommendations afterwards.\n\nArgs:\n    bypass_cache: Fetch live from TMDB instead of using cached responses\n        (which can be days old). Off by default.\n    db_session: DB session (injected).\n    tmdb: TMDB service (injected).\n\nReturns:\n    Counts of shows checked, updated and failed. A per-show TMDB failure\n    is counted and logged but does not fail the request.",
+        "operationId": "sync_recommendation_shows_api_rss_subscriptions_recommendations_sync_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-api-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bypass_cache",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Bypass Cache",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RssRecommendationSyncResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Recommendation Shows",
         "tags": [
           "rss"
         ]

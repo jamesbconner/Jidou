@@ -2887,6 +2887,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rss/subscriptions/recommendations/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Recommendation Shows
+         * @description Refresh TMDB metadata for the shows behind the current recommendations.
+         *
+         *     The stored ``Show.status`` can lag TMDB (e.g. an ``Ended`` show renewed for
+         *     a new season), which makes a recommendation wrong. This refreshes only the
+         *     shows that currently produce a recommendation, through the shared rate
+         *     limiter. Re-fetch the recommendations afterwards.
+         *
+         *     Args:
+         *         bypass_cache: Fetch live from TMDB instead of using cached responses
+         *             (which can be days old). Off by default.
+         *         db_session: DB session (injected).
+         *         tmdb: TMDB service (injected).
+         *
+         *     Returns:
+         *         Counts of shows checked, updated and failed. A per-show TMDB failure
+         *         is counted and logged but does not fail the request.
+         */
+        post: operations["sync_recommendation_shows_api_rss_subscriptions_recommendations_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rss/subscriptions/recommendations": {
         parameters: {
             query?: never;
@@ -4735,6 +4770,18 @@ export interface components {
             extra_config?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /**
+         * RssRecommendationSyncResult
+         * @description Outcome of syncing the shows behind the current recommendations.
+         */
+        RssRecommendationSyncResult: {
+            /** Shows Checked */
+            shows_checked: number;
+            /** Shows Updated */
+            shows_updated: number;
+            /** Shows Failed */
+            shows_failed: number;
         };
         /**
          * RssRegexSuggestRequest
@@ -9174,6 +9221,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RssSubscriptionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_recommendation_shows_api_rss_subscriptions_recommendations_sync_post: {
+        parameters: {
+            query?: {
+                bypass_cache?: boolean;
+            };
+            header?: {
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RssRecommendationSyncResult"];
                 };
             };
             /** @description Validation Error */
