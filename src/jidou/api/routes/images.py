@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/images", tags=["images"])
 
 _VALID_SIZES = frozenset({"w92", "w185", "w300", "w500", "w780", "w1280"})
-_FILENAME_RE = re.compile(r"[A-Za-z0-9]+\.(jpg|png)")
+_FILENAME_RE = re.compile(r"^[A-Za-z0-9]+\.(jpg|png)")
 _TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p"
 
 # Transient transport failures (connect/read timeouts, refused/reset
