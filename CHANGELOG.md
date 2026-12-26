@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security
+- Line breaks in a WebSocket task ID or a linked file path are escaped before logging, so they cannot forge log lines.
+- Image filenames ending in a newline are now rejected.
+- Third-party GitHub Actions are pinned to commit hashes.
+
 ## [0.4.20] — 2026-12-26
 
 RSS recommendations can be synced against TMDB.

@@ -328,3 +328,11 @@ def test_images_route_ignores_a_configured_api_key(client: TestClient) -> None:
 
     assert images_response.status_code == 200
     assert control_response.status_code == 401
+
+
+def test_images_route_rejects_filename_with_trailing_newline(client: TestClient) -> None:
+    """``$`` in a regex also matches before a final newline; the whole name must match."""
+    with patch.object(images_module.image_cache_backend, "get", AsyncMock(return_value=b"x")):
+        response = client.get("/api/images/w300/abc123.jpg%0A")
+
+    assert response.status_code == 400

@@ -156,3 +156,24 @@ async def test_disconnect_always_called_on_non_disconnect_exception() -> None:
 
     manager_mock.disconnect.assert_called_once_with("task-err", ws)
     connections.clear()
+
+
+@pytest.mark.asyncio
+async def test_connect_and_disconnect_escape_line_breaks_in_logged_task_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A client-supplied task ID must not be able to start a new log line."""
+    from jidou.api.websocket.task_progress import ConnectionManager, connections
+
+    manager = ConnectionManager()
+    ws = AsyncMock()
+    connections.clear()
+
+    with caplog.at_level("INFO", logger="jidou.api.websocket.task_progress"):
+        await manager.connect("abc\r\nERROR forged", ws)
+        await manager.disconnect("abc\r\nERROR forged", ws)
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "WebSocket connected for task abc\\r\\nERROR forged",
+        "WebSocket disconnected for task abc\\r\\nERROR forged",
+    ]
