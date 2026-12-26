@@ -254,7 +254,9 @@ export function useSyncRssRecommendationShows() {
       api.post<RssRecommendationSyncResult>(
         `/rss/subscriptions/recommendations/sync${bypassCache ? '?bypass_cache=true' : ''}`,
       ),
-    onSuccess: () => {
+    // onSettled, not onSuccess: the backend commits each show as it goes, so a
+    // failed or timed-out sync may still have corrected some statuses.
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: rssKeys.recommendations() })
       qc.invalidateQueries({ queryKey: showKeys.all })
     },

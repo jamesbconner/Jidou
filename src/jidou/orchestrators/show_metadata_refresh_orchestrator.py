@@ -185,7 +185,9 @@ class ShowMetadataRefreshOrchestrator:
             show: Show to refresh.
             dry_run: Fetch and diff, but write nothing (no fields, no stamp).
             bypass_cache: Force live TMDB requests. When false, a warm cache
-                entry is used as-is (and may be up to ``tmdb_cache_ttl`` old).
+                entry is used as-is (and may be up to ``tmdb_cache_ttl`` old),
+                and ``metadata_refreshed_at`` is left unchanged because no
+                live check happened.
 
         Returns:
             The columns whose value differs, as ``{column: (old, new)}``; empty
@@ -220,7 +222,10 @@ class ShowMetadataRefreshOrchestrator:
 
         for key, (_, value) in changes.items():
             setattr(show, key, value)
-        show.metadata_refreshed_at = self._now()
+        # A cached payload is not a live check, so it must not postpone the
+        # scheduled job's next live recheck of this show.
+        if bypass_cache:
+            show.metadata_refreshed_at = self._now()
         await self.session.flush()
         return changes
 

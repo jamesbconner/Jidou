@@ -71,4 +71,17 @@ describe('RecommendationsTab: Sync shows', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not sync shows'))
   })
+
+  test('refetches recommendations even when the sync fails (partial progress is committed)', async () => {
+    const log = mockApi(502)
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync shows' }))
+
+    await screen.findByRole('alert')
+    await waitFor(() =>
+      expect(
+        log.filter((l) => l === 'GET /api/rss/subscriptions/recommendations').length,
+      ).toBeGreaterThanOrEqual(2),
+    )
+  })
 })

@@ -162,6 +162,27 @@ async def test_refresh_can_use_the_cache() -> None:
 
 
 @pytest.mark.asyncio
+async def test_cached_refresh_applies_changes_but_does_not_stamp_refreshed_at() -> None:
+    """Regression: a cache-served refresh must not postpone the live scheduled recheck."""
+    show = _show(status="Ended", metadata_refreshed_at=None)
+    renewed = {**_ENDED_PAYLOAD, "status": "Returning Series"}
+    with patch(f"{_MOD}.fetch_show_metadata", new=AsyncMock(return_value=renewed)):
+        await _orch(_session([show])).refresh_show(show, bypass_cache=False)
+
+    assert show.status == "Returning Series"
+    assert show.metadata_refreshed_at is None
+
+
+@pytest.mark.asyncio
+async def test_live_refresh_stamps_refreshed_at() -> None:
+    show = _show(metadata_refreshed_at=None)
+    with patch(f"{_MOD}.fetch_show_metadata", new=AsyncMock(return_value=_ENDED_PAYLOAD)):
+        await _orch(_session([show])).refresh_show(show, bypass_cache=True)
+
+    assert show.metadata_refreshed_at == NOW
+
+
+@pytest.mark.asyncio
 async def test_refresh_shows_updates_each_show_and_commits() -> None:
     """Regression: a stale 'Ended' show is corrected from TMDB data."""
     show = _show(show_id=1, status="Ended")
