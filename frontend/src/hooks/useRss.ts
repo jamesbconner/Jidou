@@ -12,6 +12,7 @@ import type {
   RssSubscriptionCreate,
   RssSubscriptionUpdate,
   RssSubscriptionRecommendation,
+  RssRecommendationSyncResult,
   RssSubscriptionBulkPatchItem,
   RssRegexSuggestion,
   RssConfigDiff,
@@ -238,6 +239,27 @@ export function useRssRecommendations() {
   return useQuery({
     queryKey: rssKeys.recommendations(),
     queryFn: () => api.get<RssSubscriptionRecommendation[]>('/rss/subscriptions/recommendations'),
+  })
+}
+
+/**
+ * Refresh TMDB metadata for the shows behind the current recommendations, then
+ * refetch them. Stored show status can lag TMDB (e.g. an "Ended" show renewed
+ * for a new season), so a recommendation may be stale until this runs.
+ */
+export function useSyncRssRecommendationShows() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ bypassCache }: { bypassCache: boolean }) =>
+      api.post<RssRecommendationSyncResult>(
+        `/rss/subscriptions/recommendations/sync${bypassCache ? '?bypass_cache=true' : ''}`,
+      ),
+    // onSettled, not onSuccess: the backend commits each show as it goes, so a
+    // failed or timed-out sync may still have corrected some statuses.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: rssKeys.recommendations() })
+      qc.invalidateQueries({ queryKey: showKeys.all })
+    },
   })
 }
 

@@ -4,6 +4,7 @@ import {
   useRssRecommendations,
   useAcceptRssRecommendation,
   useBulkPatchRssSubscriptions,
+  useSyncRssRecommendationShows,
 } from '@/hooks/useRss'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -13,6 +14,8 @@ export function RecommendationsTab() {
   const { data: recs = [], isLoading, refetch } = useRssRecommendations()
   const accept = useAcceptRssRecommendation()
   const bulkPatch = useBulkPatchRssSubscriptions()
+  const sync = useSyncRssRecommendationShows()
+  const [bypassCache, setBypassCache] = useState(false)
   const [filter, setFilter] = useState<'all' | 'activate' | 'deactivate'>('all')
 
   const visible = recs.filter((r) => filter === 'all' || r.recommendation === filter)
@@ -62,6 +65,27 @@ export function RecommendationsTab() {
           })}
         </div>
         <div className="ml-auto flex gap-2">
+          <label
+            className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"
+            title="Fetch live from TMDB instead of using cached responses, which can be days old"
+          >
+            <input
+              type="checkbox"
+              checked={bypassCache}
+              onChange={(e) => setBypassCache(e.target.checked)}
+            />
+            Bypass cache
+          </label>
+          <Button
+            onClick={() => sync.mutate({ bypassCache })}
+            disabled={sync.isPending}
+            variant="secondary"
+            tone="light"
+            size="md"
+            title="Re-fetch TMDB metadata for the shows behind these recommendations"
+          >
+            {sync.isPending ? 'Syncing…' : 'Sync shows'}
+          </Button>
           <Button onClick={() => refetch()} variant="secondary" tone="light" size="md">
             Refresh
           </Button>
@@ -74,6 +98,18 @@ export function RecommendationsTab() {
           </button>
         </div>
       </div>
+
+      {sync.isSuccess && (
+        <p role="status" className="text-xs text-gray-500 dark:text-gray-400">
+          Synced {sync.data.shows_updated} of {sync.data.shows_checked} shows
+          {sync.data.shows_failed > 0 && ` (${sync.data.shows_failed} failed — see logs)`}.
+        </p>
+      )}
+      {sync.isError && (
+        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          Could not sync shows from TMDB. Try again shortly.
+        </p>
+      )}
 
       {recs.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-gray-400 dark:text-gray-500 text-sm">

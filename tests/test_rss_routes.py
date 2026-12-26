@@ -2236,3 +2236,43 @@ def test_subscription_suggest_regex_error_bodies_are_exact(
 
     assert r.status_code == status
     assert r.json() == {"detail": detail}
+
+
+# ---------------------------------------------------------------------------
+# POST /api/rss/subscriptions/recommendations/sync
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_bypass"),
+    [("", False), ("?bypass_cache=true", True)],
+)
+def test_sync_recommendation_shows_refreshes_candidates(query: str, expected_bypass: bool) -> None:
+    """Sync refreshes only the candidate show ids; cache bypass is opt-in."""
+    from unittest.mock import patch
+
+    from jidou.api.dependencies import get_tmdb
+    from jidou.database import get_session
+    from jidou.orchestrators.show_metadata_refresh_orchestrator import (
+        MetadataRefreshResult,
+    )
+
+    ids_result = MagicMock()
+    ids_result.scalars.return_value.all.return_value = [135, 7]
+    app.dependency_overrides[get_session] = _session_override(execute_side_effect=[ids_result])
+    app.dependency_overrides[get_tmdb] = lambda: MagicMock()
+    refresh = AsyncMock(
+        return_value=MetadataRefreshResult(shows_checked=2, shows_updated=1, shows_failed=1)
+    )
+    try:
+        with patch(
+            "jidou.orchestrators.show_metadata_refresh_orchestrator."
+            "ShowMetadataRefreshOrchestrator.refresh_shows",
+            new=refresh,
+        ):
+            r = TestClient(app).post(f"/api/rss/subscriptions/recommendations/sync{query}")
+        assert r.status_code == 200
+        assert r.json() == {"shows_checked": 2, "shows_updated": 1, "shows_failed": 1}
+        refresh.assert_awaited_once_with([135, 7], bypass_cache=expected_bypass)
+    finally:
+        app.dependency_overrides.clear()

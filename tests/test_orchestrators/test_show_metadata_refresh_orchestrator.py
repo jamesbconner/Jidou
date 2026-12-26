@@ -152,6 +152,65 @@ async def test_refresh_uses_live_fetch_bypassing_the_cache() -> None:
 
 
 @pytest.mark.asyncio
+async def test_refresh_can_use_the_cache() -> None:
+    show = _show()
+    fetch = AsyncMock(return_value=_ENDED_PAYLOAD)
+    with patch(f"{_MOD}.fetch_show_metadata", new=fetch):
+        await _orch(_session([show])).refresh_show(show, bypass_cache=False)
+
+    assert fetch.await_args.kwargs == {"bypass_cache": False}
+
+
+@pytest.mark.asyncio
+async def test_cached_refresh_applies_changes_but_does_not_stamp_refreshed_at() -> None:
+    """Regression: a cache-served refresh must not postpone the live scheduled recheck."""
+    show = _show(status="Ended", metadata_refreshed_at=None)
+    renewed = {**_ENDED_PAYLOAD, "status": "Returning Series"}
+    with patch(f"{_MOD}.fetch_show_metadata", new=AsyncMock(return_value=renewed)):
+        await _orch(_session([show])).refresh_show(show, bypass_cache=False)
+
+    assert show.status == "Returning Series"
+    assert show.metadata_refreshed_at is None
+
+
+@pytest.mark.asyncio
+async def test_live_refresh_stamps_refreshed_at() -> None:
+    show = _show(metadata_refreshed_at=None)
+    with patch(f"{_MOD}.fetch_show_metadata", new=AsyncMock(return_value=_ENDED_PAYLOAD)):
+        await _orch(_session([show])).refresh_show(show, bypass_cache=True)
+
+    assert show.metadata_refreshed_at == NOW
+
+
+@pytest.mark.asyncio
+async def test_refresh_shows_updates_each_show_and_commits() -> None:
+    """Regression: a stale 'Ended' show is corrected from TMDB data."""
+    show = _show(show_id=1, status="Ended")
+    renewed = {**_ENDED_PAYLOAD, "status": "Returning Series"}
+    fetch = AsyncMock(return_value=renewed)
+    session = _session([show])
+    with patch(f"{_MOD}.fetch_show_metadata", new=fetch):
+        result = await _orch(session).refresh_shows([1], bypass_cache=False)
+
+    assert (result.shows_checked, result.shows_updated, result.shows_failed) == (1, 1, 0)
+    assert show.status == "Returning Series"
+    assert fetch.await_args.kwargs == {"bypass_cache": False}
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_refresh_shows_isolates_failures_and_skips_deleted() -> None:
+    ok, bad = _show(show_id=1), _show(show_id=2)
+    fetch = AsyncMock(side_effect=[RuntimeError("boom"), _ENDED_PAYLOAD])
+    with patch(f"{_MOD}.fetch_show_metadata", new=fetch):
+        # id 3 does not exist; id 2 fails first, id 1 still succeeds afterwards.
+        result = await _orch(_session([ok, bad])).refresh_shows([2, 1, 3])
+
+    assert (result.shows_checked, result.shows_updated, result.shows_failed) == (3, 1, 1)
+    assert result.failed_titles == ["Show 2"]
+
+
+@pytest.mark.asyncio
 async def test_refresh_keeps_existing_episode_groups_when_fetch_failed() -> None:
     """None means the groups fetch failed; it must not overwrite known groups."""
     show = _show()

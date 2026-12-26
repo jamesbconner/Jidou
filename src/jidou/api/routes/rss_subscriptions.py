@@ -3,11 +3,11 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from jidou.api.dependencies import get_llm_service
+from jidou.api.dependencies import get_llm_service, get_tmdb
 from jidou.api.lookups import get_or_404, get_show_or_404, one_or_404
 from jidou.api.routes._rss_common import get_feed_or_404, sub_stmt
 from jidou.database import get_session
@@ -15,6 +15,7 @@ from jidou.models.rss import RssSubscription
 from jidou.models.show import Show
 from jidou.orchestrators.rss_publish_orchestrator import RssPublishOrchestrator
 from jidou.schemas.rss_schema import (
+    RssRecommendationSyncResult,
     RssRegexSuggestion,
     RssRegexSuggestRequest,
     RssSubscriptionBulkPatchItem,
@@ -30,6 +31,7 @@ from jidou.services.rss_config import (
 from jidou.services.rss_regex_suggestor import (
     RssRegexSuggestor,
 )
+from jidou.services.tmdb import TMDBService
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +108,67 @@ async def create_subscription(
 
 _DEACTIVATE_STATUSES = frozenset({"Ended", "Cancelled"})
 _ACTIVATE_STATUSES = frozenset({"Returning Series", "In Production"})
+
+
+@router.post("/subscriptions/recommendations/sync", response_model=RssRecommendationSyncResult)
+async def sync_recommendation_shows(
+    bypass_cache: bool = False,
+    db_session: AsyncSession = Depends(get_session),  # noqa: B008
+    tmdb: TMDBService = Depends(get_tmdb),  # noqa: B008
+) -> RssRecommendationSyncResult:
+    """Refresh TMDB metadata for the shows behind the current recommendations.
+
+    The stored ``Show.status`` can lag TMDB (e.g. an ``Ended`` show renewed for
+    a new season), which makes a recommendation wrong. This refreshes only the
+    shows that currently produce a recommendation, through the shared rate
+    limiter. Re-fetch the recommendations afterwards.
+
+    Args:
+        bypass_cache: Fetch live from TMDB instead of using cached responses
+            (which can be days old). Off by default.
+        db_session: DB session (injected).
+        tmdb: TMDB service (injected).
+
+    Returns:
+        Counts of shows checked, updated and failed. A per-show TMDB failure
+        is counted and logged but does not fail the request.
+    """
+    from jidou.orchestrators.show_metadata_refresh_orchestrator import (
+        ShowMetadataRefreshOrchestrator,
+    )
+
+    show_ids = await _recommendation_show_ids(db_session)
+    result = await ShowMetadataRefreshOrchestrator(db_session, tmdb).refresh_shows(
+        show_ids, bypass_cache=bypass_cache
+    )
+    logger.info(
+        "Recommendation sync: checked=%d updated=%d failed=%d",
+        result.shows_checked,
+        result.shows_updated,
+        result.shows_failed,
+    )
+    return RssRecommendationSyncResult(
+        shows_checked=result.shows_checked,
+        shows_updated=result.shows_updated,
+        shows_failed=result.shows_failed,
+    )
+
+
+async def _recommendation_show_ids(db_session: AsyncSession) -> list[int]:
+    """Return ids of shows whose status currently drives a recommendation."""
+    stmt = (
+        select(Show.id)
+        .join(RssSubscription, RssSubscription.show_id == Show.id)
+        .where(
+            or_(
+                and_(RssSubscription.active.is_(True), Show.status.in_(_DEACTIVATE_STATUSES)),
+                and_(RssSubscription.active.is_(False), Show.status.in_(_ACTIVATE_STATUSES)),
+            )
+        )
+        .distinct()
+        .order_by(Show.id)
+    )
+    return list((await db_session.execute(stmt)).scalars().all())
 
 
 @router.get("/subscriptions/recommendations", response_model=list[RssSubscriptionRecommendation])

@@ -7,7 +7,7 @@ from TMDB, and rewrites only the TMDB-owned columns.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -174,7 +174,9 @@ class ShowMetadataRefreshOrchestrator:
         self.tmdb = tmdb
         self._now = now
 
-    async def refresh_show(self, show: Show, *, dry_run: bool = False) -> dict[str, FieldChange]:
+    async def refresh_show(
+        self, show: Show, *, dry_run: bool = False, bypass_cache: bool = True
+    ) -> dict[str, FieldChange]:
         """Refetch one show live from TMDB and apply its TMDB-owned fields.
 
         Flushes but does not commit: the caller owns the transaction boundary.
@@ -182,6 +184,10 @@ class ShowMetadataRefreshOrchestrator:
         Args:
             show: Show to refresh.
             dry_run: Fetch and diff, but write nothing (no fields, no stamp).
+            bypass_cache: Force live TMDB requests. When false, a warm cache
+                entry is used as-is (and may be up to ``tmdb_cache_ttl`` old),
+                and ``metadata_refreshed_at`` is left unchanged because no
+                live check happened.
 
         Returns:
             The columns whose value differs, as ``{column: (old, new)}``; empty
@@ -193,7 +199,7 @@ class ShowMetadataRefreshOrchestrator:
                 for a non-2xx response).
         """
         data = await fetch_show_metadata(
-            self.tmdb, show.tmdb_id, show.media_type, bypass_cache=True
+            self.tmdb, show.tmdb_id, show.media_type, bypass_cache=bypass_cache
         )
         fields = build_show_fields(
             data, show.tmdb_id, show.media_type, existing=show, title_fallback=show.title
@@ -216,7 +222,10 @@ class ShowMetadataRefreshOrchestrator:
 
         for key, (_, value) in changes.items():
             setattr(show, key, value)
-        show.metadata_refreshed_at = self._now()
+        # A cached payload is not a live check, so it must not postpone the
+        # scheduled job's next live recheck of this show.
+        if bypass_cache:
+            show.metadata_refreshed_at = self._now()
         await self.session.flush()
         return changes
 
@@ -307,8 +316,55 @@ class ShowMetadataRefreshOrchestrator:
             },
         )
 
+    async def refresh_shows(
+        self,
+        show_ids: Sequence[int],
+        *,
+        bypass_cache: bool = True,
+        on_event: OnEvent | None = None,
+    ) -> MetadataRefreshResult:
+        """Refresh an explicit set of shows, one at a time, committing each.
+
+        Unlike :meth:`run` this does no candidate selection: the caller decides
+        which shows matter (e.g. those driving RSS recommendations). A show that
+        fails is reported and skipped; it never aborts the rest.
+
+        Args:
+            show_ids: Primary keys of the shows to refresh.
+            bypass_cache: Force live TMDB requests instead of using the cache.
+            on_event: Optional async callback(level, message, ctx) per show.
+
+        Returns:
+            Aggregated :class:`MetadataRefreshResult`.
+        """
+        sink = EventSink(on_event, swallow_errors=True)
+        result = MetadataRefreshResult(shows_checked=len(show_ids), shows_updated=0, shows_failed=0)
+        for show_id in show_ids:
+            # Loaded one at a time for the same reason as in run().
+            show = await self.session.get(Show, show_id)
+            if show is None:  # deleted since the caller selected it
+                continue
+            title = show.title
+            changes = await self._refresh_and_commit(
+                show, title, dry_run=False, sink=sink, bypass_cache=bypass_cache
+            )
+            if changes is None:
+                result.shows_failed += 1
+                result.failed_titles.append(title)
+                continue
+            result.shows_updated += 1
+            result.updated_titles.append(title)
+            await self._report_changes(sink, show_id, title, "MANUAL_SYNC", changes, False)
+        return result
+
     async def _refresh_and_commit(
-        self, show: Show, title: str, *, dry_run: bool, sink: EventSink
+        self,
+        show: Show,
+        title: str,
+        *,
+        dry_run: bool,
+        sink: EventSink,
+        bypass_cache: bool = True,
     ) -> dict[str, FieldChange] | None:
         """Refresh one show in its own SAVEPOINT and commit it.
 
@@ -317,6 +373,7 @@ class ShowMetadataRefreshOrchestrator:
             title: Title captured before any rollback could expire *show*.
             dry_run: Skip writes and the commit.
             sink: Receives a warning when the refresh fails.
+            bypass_cache: Forwarded to :meth:`refresh_show`.
 
         Returns:
             The changed columns on success (empty if nothing differed), or
@@ -330,7 +387,7 @@ class ShowMetadataRefreshOrchestrator:
             # SAVEPOINT, not session.rollback(): a full rollback would expire
             # every other Show still pending in this run.
             async with self.session.begin_nested():
-                changes = await self.refresh_show(show, dry_run=dry_run)
+                changes = await self.refresh_show(show, dry_run=dry_run, bypass_cache=bypass_cache)
                 missing_group = _missing_active_group(show, changes)
         except Exception as exc:
             logger.exception("Metadata refresh failed for show id=%d", show_id)
