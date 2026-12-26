@@ -18,6 +18,8 @@ down_revision: str | Sequence[str] | None = "287c0908e5d1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+__all__ = ["branch_labels", "depends_on", "down_revision", "revision"]
+
 _ignored_reason_enum = postgresql.ENUM("noscan_path", "manual", name="ignoredreason")
 
 
