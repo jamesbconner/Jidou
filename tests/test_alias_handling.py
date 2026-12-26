@@ -173,7 +173,6 @@ def _seasoned(
 
 _ARC = "Example Show - Example Arc-hen"
 _ARC_ALIAS = "example show - example arc-hen"
-_ALT = "show - alt title"
 
 
 @pytest.mark.parametrize(

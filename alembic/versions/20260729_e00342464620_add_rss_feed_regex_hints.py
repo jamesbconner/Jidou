@@ -17,6 +17,8 @@ down_revision: str | Sequence[str] | None = "6d2f4a9c7e13"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+__all__ = ["branch_labels", "depends_on", "down_revision", "revision"]
+
 
 def upgrade() -> None:
     """Upgrade schema.
