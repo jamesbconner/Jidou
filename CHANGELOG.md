@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.4.20] — 2026-12-26
+
+RSS recommendations can be synced against TMDB.
+
 ### Added
 - **Resolve unmatched files by folder.** For a file with no parsed show name, the Resolve dialog offers the other unmatched files with no parsed name in the same folder (season folders group with their show), so one decision assigns them all. A new **Remember the folder “…” for this show** option (off by default) saves the folder name as an alias so the next batch from that folder matches automatically. `GET /api/files` gains `no_parsed_name` and `folder_path`, file responses gain `folder_name` and `folder_path`, and `POST /api/files/{id}/match` accepts `remember_folder`.
 - **Matching by folder.** A file whose own name does not identify a show (`05.mkv`, `S01E05.mkv`) is now matched by the folder it was downloaded from, when that folder exactly equals a library show's title or alias; a `Season 2` / `S02` / `Specials` folder supplies the season when the filename has none. A filename that names a show always wins, the matching stage saves no folder name as an alias (Resolve can, on request), and files the LLM is unsure about are still flagged.
@@ -22,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Resolve dialog search.** The "refine search" link is replaced by an always-visible, initially empty TMDB search box (it searches once two characters are typed), and the dialog shows the file's error message under its details.
 
 ### Fixed
+- **Stale RSS recommendations.** A recommendation is computed from the stored show status, which can lag TMDB (for example an `Ended` show renewed for a new season). The Recommendations tab gains a **Sync shows** button, with a **Bypass cache** checkbox, that calls `POST /api/rss/subscriptions/recommendations/sync` (optional `bypass_cache=true`). It refreshes only the shows behind the current recommendations through the shared rate limiter, then reloads the list. By default it uses the TMDB cache (up to 7 days old); tick **Bypass cache** to fetch live. A show that fails to refresh is counted and logged without failing the request.
 - Missing space in the full-mode text import description ("Each line should represent…").
 
 ## [0.4.19] — 2026-11-19
