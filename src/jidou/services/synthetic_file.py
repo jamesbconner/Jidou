@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.services.log_safety import one_line
 from jidou.services.path_transport import basename_any, decode_path_bytes_for_display
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,6 @@ async def create_synthetic_import_file(
         async with session.begin_nested():
             session.add(record)
     except IntegrityError:
-        logger.debug("Synthetic file record already exists (race): %s", raw_path)
+        logger.debug("Synthetic file record already exists (race): %s", one_line(raw_path))
         return None
     return record

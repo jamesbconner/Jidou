@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from jidou.services.path_transport import encode_path_bytes
 from jidou.services.synthetic_file import (
@@ -124,3 +125,20 @@ def test_synthetic_remote_path_round_trip() -> None:
     assert is_synthetic_remote_path(synthetic_remote_path("/p"))
     assert not is_synthetic_remote_path("/p")
     assert not is_synthetic_remote_path("")
+
+
+@pytest.mark.asyncio
+async def test_race_log_escapes_line_breaks_in_path(caplog: pytest.LogCaptureFixture) -> None:
+    """A user-supplied path must not be able to start a new log line."""
+    session = _make_session()
+    session.begin_nested.return_value.__aexit__.side_effect = IntegrityError("", {}, Exception())
+
+    with caplog.at_level("DEBUG", logger="jidou.services.synthetic_file"):
+        record = await create_synthetic_import_file(
+            session, show_id=1, episode_id=10, raw_path="/media/a\nERROR forged.mkv"
+        )
+
+    assert record is None
+    assert [r.getMessage() for r in caplog.records] == [
+        "Synthetic file record already exists (race): /media/a\\nERROR forged.mkv"
+    ]

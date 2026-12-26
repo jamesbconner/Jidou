@@ -5,6 +5,8 @@ import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from jidou.services.log_safety import one_line
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ws", tags=["websocket"])
@@ -25,7 +27,7 @@ class ConnectionManager:
         """Accept a connection and register it for the given task."""
         await ws.accept()
         connections.setdefault(celery_task_id, []).append(ws)
-        logger.info("WebSocket connected for task %s", celery_task_id)
+        logger.info("WebSocket connected for task %s", one_line(celery_task_id))
 
     async def disconnect(self, celery_task_id: str, ws: WebSocket) -> None:
         """Remove a WebSocket connection for a task."""
@@ -34,7 +36,7 @@ class ConnectionManager:
             task_conns.remove(ws)
         if not task_conns:
             connections.pop(celery_task_id, None)
-        logger.info("WebSocket disconnected for task %s", celery_task_id)
+        logger.info("WebSocket disconnected for task %s", one_line(celery_task_id))
 
     async def broadcast_to_task(self, celery_task_id: str, message: ProgressMessage) -> None:
         """Send a JSON message to all WS clients watching a task."""

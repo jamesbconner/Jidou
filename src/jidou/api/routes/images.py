@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/images", tags=["images"])
 
 _VALID_SIZES = frozenset({"w92", "w185", "w300", "w500", "w780", "w1280"})
-_FILENAME_RE = re.compile(r"^[A-Za-z0-9]+\.(jpg|png)$")
+_FILENAME_RE = re.compile(r"^[A-Za-z0-9]+\.(jpg|png)")
 _TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p"
 
 # Transient transport failures (connect/read timeouts, refused/reset
@@ -55,7 +55,7 @@ def _validate_filename(filename: str) -> None:
     Also rejects path traversal attempts (``..``, embedded separators) since
     anything not matching the alnum+extension pattern is refused.
     """
-    if not _FILENAME_RE.match(filename):
+    if not _FILENAME_RE.fullmatch(filename):
         raise HTTPException(status_code=400, detail="Invalid image filename")
 
 
