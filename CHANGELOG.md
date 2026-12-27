@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-27
+
+Jidou now runs on Python 3.15. Docker deployments only need to rebuild; local virtual environments must be recreated on 3.15.
+
 ### Changed
 - Development, CI and Docker builds use uv 0.14.0. It is now a pinned dev dependency, so `uv sync --extra dev` installs it.
 - Jidou now requires Python 3.15. CI and the Docker images use 3.15, and locked packages (including greenlet, cffi, httptools, markupsafe, pyyaml, uvloop and watchfiles) were updated to releases that support it.
