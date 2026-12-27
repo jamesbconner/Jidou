@@ -38,12 +38,15 @@ const GAP = 4
 /** Fixed position under the trigger, or above it when there is no room below. */
 function floatingStyle(trigger: DOMRect, itemCount: number): CSSProperties {
   const height = itemCount * ITEM_HEIGHT + LIST_PADDING
-  const below = trigger.bottom + GAP + height <= window.innerHeight
+  // Not window.innerWidth/Height: those include the scrollbars, which the
+  // trigger's rect and fixed positioning don't.
+  const { clientWidth, clientHeight } = document.documentElement
+  const below = trigger.bottom + GAP + height <= clientHeight
   return {
     position: 'fixed',
-    right: window.innerWidth - trigger.right,
+    right: clientWidth - trigger.right,
     marginTop: 0,
-    ...(below ? { top: trigger.bottom + GAP } : { bottom: window.innerHeight - trigger.top + GAP }),
+    ...(below ? { top: trigger.bottom + GAP } : { bottom: clientHeight - trigger.top + GAP }),
   }
 }
 
@@ -53,7 +56,7 @@ function floatingStyle(trigger: DOMRect, itemCount: number): CSSProperties {
  * closes and returns focus to the trigger, and clicking outside or tabbing
  * away closes it. Exists to fold the less common actions into one control
  * where a column of buttons would be cluttered. A floating list also closes
- * when the page scrolls or resizes, since it would no longer sit by its trigger.
+ * when a scroll moves its trigger or the window resizes, since it would no longer sit by its trigger.
  */
 export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', className, iconOnly, floating }: Props) {
   const [open, setOpen] = useState(false)
@@ -61,6 +64,8 @@ export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', c
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // Where the trigger was when a floating list was placed against it.
+  const placedAt = useRef<DOMRect>(undefined)
 
   const enabled = items.map((item, i) => (item.disabled ? -1 : i)).filter((i) => i >= 0)
 
@@ -86,17 +91,27 @@ export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', c
   useEffect(() => {
     if (!open || !floating) return
     const close = () => setOpen(false)
-    window.addEventListener('scroll', close, true)
+    // A scroll event arrives after the scrolling, so one caused by bringing the
+    // clicked trigger into view can land once the list is open. Only a scroll
+    // that moved the trigger from where the list was placed leaves it stranded.
+    function onScroll() {
+      const now = triggerRef.current?.getBoundingClientRect()
+      if (now?.top !== placedAt.current?.top || now?.right !== placedAt.current?.right) close()
+    }
+    window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', close)
     return () => {
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
     }
   }, [open, floating])
 
   function show() {
     const trigger = triggerRef.current
-    if (floating && trigger) setPosition(floatingStyle(trigger.getBoundingClientRect(), items.length))
+    if (floating && trigger) {
+      placedAt.current = trigger.getBoundingClientRect()
+      setPosition(floatingStyle(placedAt.current, items.length))
+    }
     setOpen(true)
   }
 

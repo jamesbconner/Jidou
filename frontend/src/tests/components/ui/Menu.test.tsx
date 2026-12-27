@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, test, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, test, expect, vi } from 'vitest'
 import { Menu } from '@/components/ui/Menu'
 
 function setup(overrides: Partial<Parameters<typeof Menu>[0]> = {}) {
@@ -165,6 +165,20 @@ describe('Menu', () => {
 })
 
 describe('Menu iconOnly and floating', () => {
+  // A 1024 x 768 window whose vertical scrollbar takes 10px; jsdom has no layout.
+  beforeEach(() => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1014 })
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 768 })
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(document.documentElement, 'clientWidth')
+    Reflect.deleteProperty(document.documentElement, 'clientHeight')
+  })
+
+  function placeTrigger(top: number) {
+    trigger().getBoundingClientRect = () => ({ top, bottom: top + 20, right: 1000 }) as DOMRect
+  }
+
   test('an icon-only trigger shows no text but keeps its accessible name', () => {
     setup({ iconOnly: true })
     expect(trigger()).toHaveTextContent(/^▾$/)
@@ -176,20 +190,37 @@ describe('Menu iconOnly and floating', () => {
     ['above a trigger near the bottom of the window', 740, { top: '', bottom: '32px' }],
   ])('a floating menu opens %s', async (_, top, expected) => {
     const { user } = setup({ floating: true })
-    // jsdom's window is 1024 x 768.
-    trigger().getBoundingClientRect = () => ({ top, bottom: top + 20, right: 1000 }) as DOMRect
+    placeTrigger(top)
     await user.click(trigger())
 
     const menu = screen.getByRole('menu')
     expect(menu.style.position).toBe('fixed')
-    expect(menu.style.right).toBe('24px')
+    expect(menu.style.right).toBe('14px')
     expect({ top: menu.style.top, bottom: menu.style.bottom }).toEqual(expected)
   })
 
-  test.each(['scroll', 'resize'])('a floating menu closes on %s', async (type) => {
+  test('a floating menu closes when a scroll moves its trigger', async () => {
+    const { user } = setup({ floating: true })
+    placeTrigger(100)
+    await user.click(trigger())
+    placeTrigger(60)
+    fireEvent.scroll(window)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  // Scrolling the clicked trigger into view reports its scroll after the menu has opened.
+  test('a floating menu stays open through a scroll that leaves its trigger in place', async () => {
+    const { user } = setup({ floating: true })
+    placeTrigger(100)
+    await user.click(trigger())
+    fireEvent.scroll(window)
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  test('a floating menu closes on resize', async () => {
     const { user } = setup({ floating: true })
     await user.click(trigger())
-    fireEvent(window, new Event(type))
+    fireEvent(window, new Event('resize'))
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })

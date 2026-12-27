@@ -144,6 +144,8 @@ export function SubscriptionsTable({ subs, feeds }: { subs: RssSubscriptionRead[
                   </td>
                   <td className="px-3 py-2">
                     <SubscriptionRowActions
+                      // Relinking starts over: the last show's refresh state doesn't apply.
+                      key={sub.show?.id ?? 'unlinked'}
                       sub={sub}
                       onPreview={() => setPreviewSub(sub)}
                       onEdit={() => setEditSub(sub)}

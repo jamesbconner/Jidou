@@ -210,4 +210,22 @@ describe('SubscriptionsTable row actions', () => {
     await waitFor(() => expect(within(rowOf('Linked')).getByRole('alert')).toHaveTextContent(/from TMDB/))
     expect(within(rowOf('Other')).queryByRole('alert')).not.toBeInTheDocument()
   })
+
+  test('relinking a subscription drops the previous show\'s refresh error', async () => {
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 502,
+      statusText: 'Bad Gateway',
+      headers: { get: () => null },
+      json: async () => ({ detail: 'Failed to refresh show metadata from TMDB' }),
+    })) as unknown as typeof fetch
+    const { rerender } = render(<SubscriptionsTable subs={[linked]} feeds={[]} />, { wrapper: wrapper() })
+    fireEvent.click(refreshButton('Linked'))
+    await waitFor(() => expect(within(rowOf('Linked')).getByRole('alert')).toBeInTheDocument())
+
+    const relinked = { ...linked, show_id: 43, show: { ...linked.show!, id: 43, title: 'Other Show' } }
+    rerender(<SubscriptionsTable subs={[relinked]} feeds={[]} />)
+
+    expect(within(rowOf('Linked')).queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
