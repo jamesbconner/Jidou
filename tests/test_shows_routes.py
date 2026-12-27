@@ -478,7 +478,7 @@ def test_create_show_returns_201_on_new() -> None:
         yield session
 
     app.dependency_overrides[get_session] = _new_session
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         response = TestClient(app).post(
             "/api/shows",
@@ -728,7 +728,7 @@ def test_list_show_posters_returns_404_when_show_not_found() -> None:
     from jidou.database import get_session
 
     app.dependency_overrides[get_session] = _session_override(single=None)
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         response = TestClient(app).get("/api/shows/9999/images/posters")
         assert response.status_code == 404
@@ -815,7 +815,7 @@ def test_list_show_backdrops_returns_404_when_show_not_found() -> None:
     from jidou.database import get_session
 
     app.dependency_overrides[get_session] = _session_override(single=None)
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         response = TestClient(app).get("/api/shows/9999/images/backdrops")
         assert response.status_code == 404
@@ -2474,7 +2474,7 @@ def test_sync_episodes_bypasses_tmdb_cache() -> None:
         yield session
 
     app.dependency_overrides[get_session] = _sync_session
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         with patch("jidou.orchestrators.tmdb_orchestrator.TMDBOrchestrator") as mock_orch:
             mock_orch.return_value.sync_show_episodes = AsyncMock()
@@ -2716,7 +2716,7 @@ def test_create_show_infers_anime_content_type() -> None:
         yield session
 
     app.dependency_overrides[get_session] = _new_session
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         response = TestClient(app).post(
             "/api/shows",
@@ -3014,7 +3014,7 @@ def test_create_show_respects_explicit_content_type() -> None:
         yield session
 
     app.dependency_overrides[get_session] = _new_session
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         response = TestClient(app).post(
             "/api/shows",
@@ -6236,7 +6236,7 @@ def _refresh_client(show: MagicMock | None):
     session = AsyncMock()
     session.refresh = AsyncMock()
     app.dependency_overrides[get_session] = lambda: session
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     return TestClient(app), session
 
 
@@ -6316,7 +6316,7 @@ def _put_specials(show: MagicMock | None, enabled: bool) -> tuple[Any, MagicMock
     from jidou.database import get_session
 
     app.dependency_overrides[get_session] = _session_override(single=show)
-    app.dependency_overrides[get_tmdb] = lambda: _make_tmdb_mock()
+    app.dependency_overrides[get_tmdb] = _make_tmdb_mock
     try:
         with patch("jidou.orchestrators.tmdb_orchestrator.TMDBOrchestrator") as mock_orch:
             mock_orch.return_value.sync_show_episodes = AsyncMock()
