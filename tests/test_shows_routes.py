@@ -133,7 +133,7 @@ def _session_override(
     aired_season_count: int = 0,
     matched_full_season_count: int = 0,
     latest_episode_added_at: datetime | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Return a FastAPI dependency override that yields a mock session.
 
     The override returns *many* for scalars().all() and *single* for
@@ -1168,7 +1168,7 @@ def test_list_episodes_returns_404_for_missing_show() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _two_query_session(show: MagicMock | None, episode: MagicMock | None) -> "type[AsyncMock]":
+def _two_query_session(show: MagicMock | None, episode: MagicMock | None) -> type[AsyncMock]:
     """Session override for routes that look up a show, then an episode."""
 
     async def _session() -> AsyncMock:
@@ -1260,7 +1260,7 @@ def test_clear_episode_watched_clears_episode() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _bulk_watched_session(show: MagicMock | None, episodes: list[MagicMock]) -> "type[AsyncMock]":
+def _bulk_watched_session(show: MagicMock | None, episodes: list[MagicMock]) -> type[AsyncMock]:
     """Session override for the bulk watched/unwatched routes."""
 
     async def _session() -> AsyncMock:
@@ -1629,7 +1629,7 @@ def _rematch_session(
     orphaned_files: list[MagicMock] | None = None,
     preserve_tracking: bool = True,
     media_type: str = "tv",
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Return a session override for rematch tests.
 
     Execute call order varies by rematch type:
@@ -4744,7 +4744,7 @@ def _similar_session(
     show: MagicMock | None,
     library: list[tuple[int, str]] | None = None,
     settings: dict[str, object] | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Dependency override for the /similar endpoint.
 
     ``execute`` yields the show lookup then the library ``(tmdb_id, media_type)``

@@ -139,7 +139,7 @@ async def collect_seeded(
             continue
         try:
             data = await tmdb.get_recommendations(show.tmdb_id, show.media_type)
-        except (ValueError, httpx.HTTPStatusError):
+        except ValueError, httpx.HTTPStatusError:
             logger.warning("Discover: recommendations failed for show_id=%d", show.id)
             continue
         for raw in data.get("results", [])[:_DISCOVER_PER_SHOW_LIMIT]:
@@ -175,7 +175,7 @@ async def fill_from_trending(
     """
     try:
         trending = await tmdb.get_trending(media_type="multi", time_window="week")
-    except (ValueError, httpx.HTTPStatusError):
+    except ValueError, httpx.HTTPStatusError:
         logger.warning("Discover: trending fallback failed")
         return results
     for raw in trending.get("results", []):

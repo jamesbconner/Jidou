@@ -95,7 +95,7 @@ class _FakeNestedTransaction:
     def __init__(self, exc: Exception | None = None) -> None:
         self._exc = exc
 
-    async def __aenter__(self) -> "_FakeNestedTransaction":
+    async def __aenter__(self) -> _FakeNestedTransaction:
         return self
 
     async def __aexit__(self, exc_type: object, exc: object, tb: object) -> bool:

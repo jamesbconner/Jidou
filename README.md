@@ -39,7 +39,7 @@ Open http://localhost:3100
 
 | Layer | Technology |
 |-------|-----------|
-| API | FastAPI + Uvicorn, Python 3.13 |
+| API | FastAPI + Uvicorn, Python 3.15 |
 | Workers | Celery 5 |
 | Database | PostgreSQL 16, SQLAlchemy 2 (async), Alembic |
 | Cache / Broker | Redis 7 |

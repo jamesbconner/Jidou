@@ -100,7 +100,7 @@ def _session_override(
     single: MagicMock | None = None,
     many: list[MagicMock] | None = None,
     execute_side_effect: list[MagicMock] | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Build a mock async session factory."""
 
     async def _mock_session() -> AsyncMock:

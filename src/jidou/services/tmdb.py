@@ -254,7 +254,7 @@ class TMDBService:
 
     async def _get_with_retry(
         self, url: str, params: dict[str, Any], endpoint: str
-    ) -> "httpx.Response":
+    ) -> httpx.Response:
         """Issue one rate-limited GET, retrying transient transport failures.
 
         Each attempt (including retries) re-acquires the rate limiter, since a

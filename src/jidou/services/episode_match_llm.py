@@ -188,7 +188,7 @@ async def llm_parse_episode(
     try:
         season = optional_int(result.data.get("season"))
         episode = optional_int(result.data.get("episode"))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         logger.warning("LLM returned non-integer S/E for %r: %r", filename, result.data)
         await _emit(
             on_event,
@@ -281,7 +281,7 @@ async def llm_pick_candidate(
 
     try:
         idx = int(raw_match) - 1
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         logger.warning("LLM returned non-integer match %r for show dir %r", raw_match, show_dir)
         await _emit(
             on_event, "warn", f"LLM show-match returned a non-integer pick for '{show_dir}'"
@@ -381,7 +381,7 @@ async def _proposed_season_episode(
 
     try:
         return int(raw_season), int(raw_episode)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         logger.warning("LLM returned non-integer S/E for %r: %r", filename, data)
         await _emit(
             on_event,

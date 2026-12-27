@@ -153,7 +153,7 @@ class TestBuildRecentEpisodesStmt:
 # ---------------------------------------------------------------------------
 
 
-def _session_override(execute_return: object) -> "type[AsyncMock]":
+def _session_override(execute_return: object) -> type[AsyncMock]:
     async def _mock_session() -> AsyncMock:
         session = AsyncMock()
         session.execute = AsyncMock(return_value=execute_return)
