@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx2 as httpx
 import pytest
 
-import jidou.services.tmdb as tmdb_module
+from jidou.services import tmdb as tmdb_module
 from jidou.services.tmdb import TMDBService
 
 
@@ -304,8 +304,6 @@ class TestTMDBService:
         from contextlib import asynccontextmanager
         from unittest.mock import MagicMock
 
-        import jidou.services.tmdb as tmdb_module
-
         mock_response_data: dict = {"results": [{"id": 1}]}
 
         http_calls = 0
@@ -358,8 +356,6 @@ class TestTMDBService:
         """
         from contextlib import asynccontextmanager
         from unittest.mock import MagicMock
-
-        import jidou.services.tmdb as tmdb_module
 
         mock_response_data: dict = {"results": [{"id": 99}]}
         http_calls = 0
