@@ -20,6 +20,7 @@ import { SubscriptionFilters } from '@/pages/rss/SubscriptionFilters'
 import {
   DEFAULT_RSS_FILTERS,
   filterSubscriptions,
+  statusOptions,
   type RssFilterState,
 } from '@/pages/rss/rssFilters'
 
@@ -100,6 +101,7 @@ export default function RSS() {
             filters={filters}
             onChange={patchFilters}
             feeds={feeds}
+            statuses={statusOptions(subs ?? [], filters.statusFilter)}
             shown={filteredSubs.length}
             total={subs?.length ?? 0}
           />

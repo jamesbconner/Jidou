@@ -7,6 +7,8 @@ export interface RssFilterState {
   // 'stub' = no remote key yet (shown as "not published"); 'keyed' = has a key.
   keyFilter: 'all' | 'stub' | 'keyed'
   feedFilter: number | 'unlinked' | 'all'
+  // The linked show's TMDB status, 'all', or 'none' (no linked show or no status).
+  statusFilter: string
 }
 
 export const DEFAULT_RSS_FILTERS: RssFilterState = {
@@ -15,6 +17,7 @@ export const DEFAULT_RSS_FILTERS: RssFilterState = {
   activeFilter: 'all',
   keyFilter: 'all',
   feedFilter: 'all',
+  statusFilter: 'all',
 }
 
 /** True when the subscription's name contains the (case-insensitive) search text. */
@@ -46,6 +49,26 @@ function matchesFeed(s: RssSubscriptionRead, filter: RssFilterState['feedFilter'
   return true
 }
 
+function matchesStatus(s: RssSubscriptionRead, filter: string): boolean {
+  if (filter === 'all') return true
+  if (filter === 'none') return !s.show?.status
+  return s.show?.status === filter
+}
+
+/**
+ * The show statuses to offer in the status filter.
+ *
+ * @param subs - All subscriptions.
+ * @param selected - The current status filter value.
+ * @returns The statuses present, sorted, plus a selected one that no longer
+ *   occurs, so a saved filter stays visible instead of silently emptying the list.
+ */
+export function statusOptions(subs: RssSubscriptionRead[], selected: string): string[] {
+  const statuses = new Set(subs.flatMap((s) => (s.show?.status ? [s.show.status] : [])))
+  if (selected !== 'all' && selected !== 'none') statuses.add(selected)
+  return [...statuses].sort()
+}
+
 /**
  * Applies every Subscriptions-tab filter; a row must satisfy all of them.
  *
@@ -60,6 +83,7 @@ export function filterSubscriptions(subs: RssSubscriptionRead[], f: RssFilterSta
       matchesEnabled(s, f.enabledFilter) &&
       matchesActive(s, f.activeFilter) &&
       matchesKey(s, f.keyFilter) &&
-      matchesFeed(s, f.feedFilter),
+      matchesFeed(s, f.feedFilter) &&
+      matchesStatus(s, f.statusFilter),
   )
 }

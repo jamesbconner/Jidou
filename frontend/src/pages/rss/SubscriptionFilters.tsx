@@ -14,13 +14,14 @@ interface SubscriptionFiltersProps {
   filters: RssFilterState
   onChange: (patch: Partial<RssFilterState>) => void
   feeds: RssFeedRead[]
+  statuses: string[]
   shown: number
   total: number
 }
 
 /** Filter bar above the subscriptions table. */
-export function SubscriptionFilters({ filters, onChange, feeds, shown, total }: SubscriptionFiltersProps) {
-  const { nameSearch, enabledFilter, activeFilter, keyFilter, feedFilter } = filters
+export function SubscriptionFilters({ filters, onChange, feeds, statuses, shown, total }: SubscriptionFiltersProps) {
+  const { nameSearch, enabledFilter, activeFilter, keyFilter, feedFilter, statusFilter } = filters
   return (
     <div className="flex flex-wrap gap-2 items-center mb-3">
       <input
@@ -66,6 +67,16 @@ export function SubscriptionFilters({ filters, onChange, feeds, shown, total }: 
         <option value="all">All feeds</option>
         <option value="unlinked">Unlinked</option>
         {feeds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+      </select>
+      <select
+        aria-label="Show status"
+        value={statusFilter}
+        onChange={(e) => onChange({ statusFilter: e.target.value })}
+        className={SELECT_CLS}
+      >
+        <option value="all">Any status</option>
+        {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+        <option value="none">No status</option>
       </select>
       <span className="text-xs text-gray-400 dark:text-gray-500 ml-1">{shown} / {total}</span>
     </div>
