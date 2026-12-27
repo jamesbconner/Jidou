@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.4.22] — 2026-12-27
+
+Hotfix: shows that need a metadata refresh can now be found and refreshed from the RSS page.
+
 ### Added
 - The show page metadata line now includes the TMDB status (for example "Returning Series" or "Ended").
 - The RSS Subscriptions tab can be filtered by the linked show's TMDB status.
