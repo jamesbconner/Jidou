@@ -1,6 +1,6 @@
 {
   "name": "jidou-frontend",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -29,7 +29,8 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint-react/eslint-plugin": "^5.30.10",
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
@@ -41,8 +42,7 @@
     "@typescript-eslint/parser": "^8.75.0",
     "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "eslint": "^9.0.0",
-    "eslint-plugin-react": "^7.35.0",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",

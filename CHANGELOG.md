@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-27
+
+Hotfix: ESLint 9 reached end of life.
+
+### Changed
+- The frontend is linted with ESLint 10. `eslint-plugin-react`, which does not support it, is replaced by `@eslint-react/eslint-plugin`. There is no longer a check for unescaped quotes in JSX text.
+
 ## [0.5.0] — 2026-12-27
 
 Jidou now runs on Python 3.15. Docker deployments only need to rebuild; local virtual environments must be recreated on 3.15.
