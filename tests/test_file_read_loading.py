@@ -94,7 +94,7 @@ class _FakeResult:
         assert len(self._rows) == 1
         return self._rows[0]
 
-    def scalars(self) -> "_FakeResult":
+    def scalars(self) -> _FakeResult:
         return self
 
     def all(self) -> list[Any]:

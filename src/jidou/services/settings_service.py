@@ -157,7 +157,7 @@ async def get_similar_titles_count(session: AsyncSession) -> int:
     raw = await get_setting(session, SIMILAR_TITLES_COUNT, _DEFAULTS[SIMILAR_TITLES_COUNT])
     try:
         value = int(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         value = int(_DEFAULTS[SIMILAR_TITLES_COUNT])
     return max(SIMILAR_TITLES_COUNT_MIN, min(SIMILAR_TITLES_COUNT_MAX, value))
 
@@ -225,7 +225,7 @@ def resolve_metadata_refresh_limit(raw: object) -> int:
     value: int
     try:
         value = int(raw)  # type: ignore[call-overload]
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         value = int(_DEFAULTS[METADATA_REFRESH_LIMIT])
     return max(METADATA_REFRESH_LIMIT_MIN, min(METADATA_REFRESH_LIMIT_MAX, value))
 

@@ -20,11 +20,11 @@ class _FakeRedisPipeline:
         self._store = store
         self._writes: list[tuple[str, str]] = []
 
-    def set(self, key: str, value: str, **kwargs: object) -> "_FakeRedisPipeline":
+    def set(self, key: str, value: str, **kwargs: object) -> _FakeRedisPipeline:
         self._writes.append((key, value))
         return self
 
-    def zadd(self, *args: object, **kwargs: object) -> "_FakeRedisPipeline":
+    def zadd(self, *args: object, **kwargs: object) -> _FakeRedisPipeline:
         return self
 
     async def execute(self) -> list[object]:

@@ -656,7 +656,7 @@ async def get_similar_shows(
     for fetch in (tmdb.get_recommendations, tmdb.get_similar):
         try:
             data = await fetch(show.tmdb_id, media_type)
-        except (ValueError, httpx.HTTPStatusError):
+        except ValueError, httpx.HTTPStatusError:
             any_failed = True
             logger.warning("Similar: %s failed for show_id=%d", fetch.__name__, show.id)
             continue

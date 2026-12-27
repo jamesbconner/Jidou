@@ -247,7 +247,7 @@ async def _resolve_validated(url: str) -> tuple[str, str]:
         infos = await loop.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
     except socket.gaierror:
         raise FeedFetchError(f"Could not resolve feed host {hostname!r}") from None
-    except (UnicodeError, ValueError):
+    except UnicodeError, ValueError:
         raise FeedFetchError("Feed URL host is not valid") from None
     if not infos:
         raise FeedFetchError(f"Could not resolve feed host {hostname!r}")
@@ -266,7 +266,7 @@ def _struct_time_to_iso(value: Any) -> str | None:
     try:
         year, month, day, hour, minute, second = value[:6]
         return datetime(year, month, day, hour, minute, second, tzinfo=UTC).isoformat()
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -384,7 +384,7 @@ class FeedFetchService:
         # others are waiting on.
         return await asyncio.shield(task)
 
-    def _on_done(self, key: str, task: "asyncio.Task[FeedFetchResult]") -> None:
+    def _on_done(self, key: str, task: asyncio.Task[FeedFetchResult]) -> None:
         self._inflight.pop(key, None)
         if not task.cancelled():
             task.exception()  # mark retrieved; waiters re-raise it themselves

@@ -51,6 +51,6 @@ def test_symlink_pointing_outside_root_is_not_within(tmp_path: Path) -> None:
     link = root / "link.mkv"
     try:
         os.symlink(outside, link)
-    except (OSError, NotImplementedError):
+    except OSError, NotImplementedError:
         pytest.skip("symlinks unavailable on this platform/account")
     assert not is_within_directory(str(link), str(root))

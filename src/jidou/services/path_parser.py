@@ -296,7 +296,7 @@ def _relative_parts(path: PurePath, root: str) -> tuple[str, ...] | None:
     try:
         root_path = _as_pure_path(root)
         return path.relative_to(root_path).parts
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 

@@ -213,7 +213,7 @@ class _FrozenDate(date):
     """``date`` whose ``today()`` is pinned to 2040-06-01."""
 
     @classmethod
-    def today(cls) -> "_FrozenDate":
+    def today(cls) -> _FrozenDate:
         return cls(2040, 6, 1)
 
 

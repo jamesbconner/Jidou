@@ -21,7 +21,7 @@ jobs:
           version: "0.14.0"
 
       - name: Set up Python
-        run: uv python install "3.13"
+        run: uv python install "3.15"
 
       - name: Build wheel and sdist
         run: uv build

@@ -331,7 +331,7 @@ class SFTPService:
             if ts is None:
                 return None
             return datetime.fromtimestamp(float(ts), tz=UTC)
-        except (TypeError, ValueError, OSError):
+        except TypeError, ValueError, OSError:
             return None
 
     def _classify_entry(

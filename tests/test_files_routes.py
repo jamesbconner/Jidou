@@ -48,7 +48,7 @@ def _session_override(
     single: MagicMock | None = None,
     many: list[MagicMock] | None = None,
     scalar_count: int | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     async def _mock_session() -> AsyncMock:
         session = AsyncMock()
         result = MagicMock()

@@ -377,7 +377,7 @@ class FeedAddShowRequest(RequestModel):
     dry_run: bool = False
 
     @model_validator(mode="after")
-    def exactly_one_show_source(self) -> "FeedAddShowRequest":
+    def exactly_one_show_source(self) -> FeedAddShowRequest:
         """Require exactly one of ``show_id`` and ``show``."""
         if (self.show_id is None) == (self.show is None):
             raise ValueError("Provide exactly one of show_id or show")
@@ -400,7 +400,7 @@ class FeedAddShowResult(BaseModel):
 
     show: RssShowBrief | None
     show_created: bool
-    subscription: "RssSubscriptionRead | None"
+    subscription: RssSubscriptionRead | None
     subscription_created: bool
     adopted_stub: bool
     alias_added: bool
