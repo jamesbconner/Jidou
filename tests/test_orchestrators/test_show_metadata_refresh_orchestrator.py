@@ -78,7 +78,7 @@ def _session(shows: list[Show]) -> AsyncMock:
     session.flush = AsyncMock()
     session.commit = AsyncMock()
     session.rollback = AsyncMock()
-    session.begin_nested = MagicMock(side_effect=lambda: _FakeNestedTransaction())
+    session.begin_nested = MagicMock(side_effect=_FakeNestedTransaction)
     return session
 
 
