@@ -274,8 +274,6 @@ def health() -> None:
 
     Requires the API to be running at http://localhost:8192.
     """
-    import json
-
     import httpx2 as httpx
 
     try:

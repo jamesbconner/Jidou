@@ -9,7 +9,7 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config, create_async_engine
 
-import jidou.models  # noqa: F401 - registers every mapper on Base.metadata
+# Importing the package registers every mapper on Base.metadata.
 from jidou.models import Base
 
 # this is the Alembic Config object, which provides
