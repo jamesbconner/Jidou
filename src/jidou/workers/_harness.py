@@ -62,7 +62,7 @@ class WorkflowResult:
     errors: list[str] = field(default_factory=list)
 
 
-def summarize(result: "DataclassInstance", *, dry_run: bool) -> dict[str, object]:
+def summarize(result: DataclassInstance, *, dry_run: bool) -> dict[str, object]:
     """Build a ``result_summary`` from an orchestrator's result dataclass.
 
     Kept at module level so ``asdict`` recurses into nested dataclasses (e.g.

@@ -282,7 +282,7 @@ def test_cancel_already_completed_returns_400() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _session_override(task_or_list: "BackgroundTask | list[BackgroundTask] | None"):  # type: ignore[return]
+def _session_override(task_or_list: BackgroundTask | list[BackgroundTask] | None):  # type: ignore[return]
     """Return a FastAPI dependency override that yields a mock session."""
 
     async def _mock_session() -> AsyncMock:

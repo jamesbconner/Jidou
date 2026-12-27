@@ -1,6 +1,6 @@
 # Jidou
 
-Python 3.13 `src/` layout project; dev tasks via `make.py` (`jidou-make`) — see `pyproject.toml` for tooling.
+Python 3.15 `src/` layout project; dev tasks via `make.py` (`jidou-make`) — see `pyproject.toml` for tooling.
 
 - Use `uv` for all dependency management and virtual environments — never `pip` or `python -m venv`.
 - Source under `src/jidou/`; tests under `tests/`. Config lives only in `pyproject.toml`.

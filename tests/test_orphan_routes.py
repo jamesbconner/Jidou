@@ -76,7 +76,7 @@ def _make_file_mock(
 def _list_session(
     orphans: list[MagicMock],
     show_title_pairs: list[tuple[MagicMock, str]] | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Session for list_orphans — returns (orphan, title) rows."""
 
     async def _mock() -> AsyncMock:
@@ -97,7 +97,7 @@ def _list_session(
 def _show_orphan_session(
     show: MagicMock | None,
     orphans: list[MagicMock],
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Session for list_orphans_for_show — show lookup then orphan list."""
 
     async def _mock() -> AsyncMock:
@@ -216,7 +216,7 @@ def test_list_orphans_for_show_returns_404_when_show_missing() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _single_orphan_session(orphan: MagicMock | None) -> "type[AsyncMock]":
+def _single_orphan_session(orphan: MagicMock | None) -> type[AsyncMock]:
     """Session returning a single orphan (or None) for dismiss/resolve."""
 
     async def _mock() -> AsyncMock:
@@ -265,7 +265,7 @@ def _resolve_session(
     orphan: MagicMock | None,
     episode: MagicMock | None = None,
     file: MagicMock | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Session for resolve endpoint — orphan, episode, optional file lookups."""
 
     async def _mock() -> AsyncMock:

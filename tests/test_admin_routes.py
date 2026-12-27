@@ -11,7 +11,7 @@ from jidou.main import app
 class _FakePipeline:
     """Minimal fake of a redis.asyncio pipeline, backed by the parent FakeRedis dicts."""
 
-    def __init__(self, parent: "_FakeRedis") -> None:
+    def __init__(self, parent: _FakeRedis) -> None:
         self._parent = parent
         self._ops: list[tuple[str, tuple, dict]] = []
 
@@ -75,7 +75,7 @@ class _FakeRedis:
         pass
 
 
-def _session_override_with_scalars(values: list[int]) -> "type[AsyncMock]":
+def _session_override_with_scalars(values: list[int]) -> type[AsyncMock]:
     """Return a session override whose scalar() calls return values in order."""
 
     async def _mock_session() -> AsyncMock:

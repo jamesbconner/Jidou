@@ -37,7 +37,7 @@ class TMDBSyncResult:
     episodes_skipped: int
 
     @classmethod
-    def empty(cls) -> "TMDBSyncResult":
+    def empty(cls) -> TMDBSyncResult:
         """Return a result recording that nothing was synced.
 
         Returns:

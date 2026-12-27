@@ -105,7 +105,7 @@ class RefreshPolicy:
         return self.now.astimezone(UTC).date()
 
     @classmethod
-    def from_settings(cls, now: datetime, *, limit: int | None = None) -> "RefreshPolicy":
+    def from_settings(cls, now: datetime, *, limit: int | None = None) -> RefreshPolicy:
         """Build a policy from application settings.
 
         Args:

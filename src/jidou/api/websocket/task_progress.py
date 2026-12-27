@@ -49,7 +49,7 @@ class ConnectionManager:
         for ws in task_conns:
             try:
                 await ws.send_text(payload)
-            except (RuntimeError, OSError):
+            except RuntimeError, OSError:
                 disconnected.append(ws)
 
         for ws in disconnected:

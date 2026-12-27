@@ -4,7 +4,7 @@ version = "0.4.22"
 description = "Jidou project"
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 authors = [
     { name = "Jidou Team" },
 ]
@@ -85,7 +85,7 @@ build-backend = "hatchling.build"
 # ---------------------------------------------------------------------------
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py315"
 line-length = 100
 src = ["src", "tests"]
 
@@ -107,7 +107,7 @@ select = [
 convention = "google"
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.15"
 strict = true
 warn_return_any = true
 warn_unused_configs = true

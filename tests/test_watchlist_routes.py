@@ -72,7 +72,7 @@ def _session_override(
     many: list[MagicMock] | None = None,
     execute_side_effect: list[MagicMock] | None = None,
     next_up: tuple[int, int, str, object, bool] | None = None,
-) -> "type[AsyncMock]":
+) -> type[AsyncMock]:
     """Build a mock session factory.
 
     Args:
@@ -246,7 +246,7 @@ def _executed_list_sql(session_holder: list[AsyncMock]) -> str:
     return str(stmt.compile(dialect=postgresql.dialect()))
 
 
-def _capturing_override(entries: list[MagicMock]) -> tuple[list[AsyncMock], "type[AsyncMock]"]:
+def _capturing_override(entries: list[MagicMock]) -> tuple[list[AsyncMock], type[AsyncMock]]:
     """Wrap ``_session_override`` so the test can inspect the yielded session."""
     holder: list[AsyncMock] = []
     inner = _session_override(many=entries)

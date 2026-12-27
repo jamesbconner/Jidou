@@ -52,7 +52,7 @@ _ISSUE_KEYS = {
 }
 
 
-def _session_override(execute_return: object) -> "type[AsyncMock]":
+def _session_override(execute_return: object) -> type[AsyncMock]:
     """Session whose execute() always returns the given mock result."""
 
     async def _mock_session() -> AsyncMock:

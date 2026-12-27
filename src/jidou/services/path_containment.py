@@ -29,6 +29,6 @@ def is_within_directory(path: str, root: str) -> bool:
     try:
         resolved_root = Path(root).resolve()
         resolved_path = Path(path).resolve()
-    except (OSError, ValueError, RuntimeError):
+    except OSError, ValueError, RuntimeError:
         return False
     return resolved_path.is_relative_to(resolved_root)

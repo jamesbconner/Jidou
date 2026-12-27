@@ -6,7 +6,7 @@ Tooling, conventions, and workflows for contributing to Jidou.
 
 ## Prerequisites
 
-- Python 3.13+
+- Python 3.15+
 - [uv](https://docs.astral.sh/uv/) — dependency management and virtual environments
 - Node.js 24 and the npm it ships with — frontend work (`.nvmrc` pins the version; see [Node version](#node-version))
 - Docker + Docker Compose — local infrastructure (Postgres, Redis)

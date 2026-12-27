@@ -395,7 +395,7 @@ async def parse_filename(
         season = optional_int(parsed.get("season"))
         episode = optional_int(parsed.get("episode"))
         confidence = float(parsed.get("confidence") or 0.0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         logger.warning("LLM returned non-numeric S/E/confidence for %r: %r", filename, parsed)
         return _heuristic_parse(filename)
 
