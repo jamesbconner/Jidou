@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - Development, CI and Docker builds use uv 0.14.0. It is now a pinned dev dependency, so `uv sync --extra dev` installs it, and `.python-version` keeps new environments on Python 3.13.
+- Updated locked versions of greenlet, cffi, httptools, markupsafe, pyyaml, uvloop and watchfiles, to releases that support Python 3.15. Python stays at 3.13.
 
 ## [0.4.22] — 2026-12-27
 
