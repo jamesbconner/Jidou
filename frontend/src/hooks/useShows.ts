@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { dashboardKeys } from '@/hooks/useDashboard'
+import { rssKeys } from '@/hooks/useRss'
 import type {
   ShowList,
   ShowIndexEntry,
@@ -296,7 +297,8 @@ export function useSyncEpisodes() {
  *
  * Unlike episode sync this can change the title, poster and status shown on
  * cards, so the Dashboard cache is invalidated too -- the same gap
- * useRematchShow closes.
+ * useRematchShow closes. The RSS subscriptions and recommendations embed the
+ * show's status, so they are refetched as well.
  */
 export function useRefreshShowMetadata() {
   const qc = useQueryClient()
@@ -305,6 +307,8 @@ export function useRefreshShowMetadata() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: showKeys.all })
       qc.invalidateQueries({ queryKey: dashboardKeys.all })
+      qc.invalidateQueries({ queryKey: rssKeys.subscriptions() })
+      qc.invalidateQueries({ queryKey: rssKeys.recommendations() })
     },
   })
 }

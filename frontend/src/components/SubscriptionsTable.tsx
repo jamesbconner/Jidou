@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge'
 import { SubscriptionCreateModal } from '@/components/SubscriptionCreateModal'
 import { SubscriptionEditModal } from '@/components/SubscriptionEditModal'
 import { SubPreviewModal } from '@/components/SubPreviewModal'
+import { SubscriptionRowActions } from '@/components/SubscriptionRowActions'
 import type { RssFeedRead, RssSubscriptionRead } from '@/types/api'
 
 /**
@@ -72,7 +73,7 @@ export function SubscriptionsTable({ subs, feeds }: { subs: RssSubscriptionRead[
               <th className="px-3 py-2">Name / Show</th>
               <th className="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
               <th className="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-              <th className="px-3 py-2 w-36"></th>
+              <th className="px-3 py-2 w-52"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -142,18 +143,14 @@ export function SubscriptionsTable({ subs, feeds }: { subs: RssSubscriptionRead[
                     )}
                   </td>
                   <td className="px-3 py-2">
-                    <div className="flex gap-2 items-center">
-                      <button onClick={() => setEditSub(sub)} className="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-                      <button onClick={() => setPreviewSub(sub)} className="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-                      {!sub.enabled_in_config && (
-                        <button
-                          onClick={() => { if (confirm(`Delete subscription "${sub.name}"?`)) del.mutate(sub.id) }}
-                          className="text-xs text-red-400 hover:underline"
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </div>
+                    <SubscriptionRowActions
+                      // Relinking starts over: the last show's refresh state doesn't apply.
+                      key={sub.show?.id ?? 'unlinked'}
+                      sub={sub}
+                      onPreview={() => setPreviewSub(sub)}
+                      onEdit={() => setEditSub(sub)}
+                      onDelete={() => { if (confirm(`Delete subscription "${sub.name}"?`)) del.mutate(sub.id) }}
+                    />
                   </td>
                 </tr>
               )

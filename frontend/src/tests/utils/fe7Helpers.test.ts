@@ -5,7 +5,7 @@ import {
   countActiveMissingFilters,
   countActiveShowsFilters,
 } from '@/utils/showFilters'
-import { DEFAULT_RSS_FILTERS, filterSubscriptions } from '@/pages/rss/rssFilters'
+import { DEFAULT_RSS_FILTERS, filterSubscriptions, statusOptions } from '@/pages/rss/rssFilters'
 import { episodeStats } from '@/pages/showDetail/episodeStats'
 import { groupBySeason } from '@/pages/showDetail/EpisodesCard'
 import { parseTmdbId } from '@/components/resolveFile/ResolveSections'
@@ -67,6 +67,29 @@ describe('filterSubscriptions', () => {
     [{ enabledFilter: 'enabled' as const, keyFilter: 'keyed' as const, feedFilter: 10 }, [1]],
   ])('%o', (patch, ids) => {
     expect(filterSubscriptions(subs, { ...DEFAULT_RSS_FILTERS, ...patch }).map((s) => s.id)).toEqual(ids)
+  })
+})
+
+describe('subscription show status', () => {
+  const sub = (id: number, status: string | null | undefined) =>
+    ({ id, name: `Sub ${id}`, show: status === undefined ? null : { status } }) as unknown as RssSubscriptionRead
+  const subs = [sub(1, 'Returning Series'), sub(2, 'Ended'), sub(3, null), sub(4, undefined)]
+
+  test.each([
+    ['all', [1, 2, 3, 4]],
+    ['Ended', [2]],
+    ['none', [3, 4]],
+  ])('status filter %s', (statusFilter, ids) => {
+    expect(filterSubscriptions(subs, { ...DEFAULT_RSS_FILTERS, statusFilter }).map((s) => s.id)).toEqual(ids)
+  })
+
+  test('options are the statuses present, sorted and unique', () => {
+    expect(statusOptions([...subs, sub(5, 'Ended')], 'all')).toEqual(['Ended', 'Returning Series'])
+  })
+
+  test('a saved status no subscription has any more stays selectable', () => {
+    expect(statusOptions(subs, 'Cancelled')).toEqual(['Cancelled', 'Ended', 'Returning Series'])
+    expect(statusOptions(subs, 'none')).toEqual(['Ended', 'Returning Series'])
   })
 })
 

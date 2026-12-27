@@ -1,3 +1,4 @@
+import { rssKeys } from '@/hooks/useRss'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -273,6 +274,20 @@ describe('useRefreshShowMetadata', () => {
     expect(qc.getQueryState(showKeys.all)?.isInvalidated).toBe(true)
     expect(qc.getQueryState(showKeys.detail(1))?.isInvalidated).toBe(true)
     expect(qc.getQueryState(dashboardKeys.recentShows(RECENT_PARAMS))?.isInvalidated).toBe(true)
+  })
+
+  test('invalidates the RSS subscriptions and recommendations, which show the status', async () => {
+    const { wrapper, qc } = makeWrapperWithClient()
+    qc.setQueryData(rssKeys.subscriptions(), [])
+    qc.setQueryData(rssKeys.recommendations(), [])
+    vi.mocked(fetch).mockResolvedValueOnce(mockResponse(makeShow()))
+
+    const { result } = renderHook(() => useRefreshShowMetadata(), { wrapper })
+    result.current.mutate(1)
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(qc.getQueryState(rssKeys.subscriptions())?.isInvalidated).toBe(true)
+    expect(qc.getQueryState(rssKeys.recommendations())?.isInvalidated).toBe(true)
   })
 
   test('surfaces a failed refresh as an error', async () => {

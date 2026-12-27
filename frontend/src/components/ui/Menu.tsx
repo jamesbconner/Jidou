@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import type { ButtonSize, ButtonTone, ButtonVariant } from '@/components/ui/Button'
 
@@ -21,6 +21,33 @@ interface Props {
   size?: ButtonSize
   /** Applied to the trigger button, so it can match its neighbours' width. */
   className?: string
+  /** Show only the arrow on the trigger (a split button); `label` still names it. */
+  iconOnly?: boolean
+  /**
+   * Position the list against the window instead of the parent, so a scrolling
+   * container such as a wide table can't clip it.
+   */
+  floating?: boolean
+}
+
+// Rough heights used to decide, before the list renders, whether it fits below.
+const ITEM_HEIGHT = 28
+const LIST_PADDING = 10
+const GAP = 4
+
+/** Fixed position under the trigger, or above it when there is no room below. */
+function floatingStyle(trigger: DOMRect, itemCount: number): CSSProperties {
+  const height = itemCount * ITEM_HEIGHT + LIST_PADDING
+  // Not window.innerWidth/Height: those include the scrollbars, which the
+  // trigger's rect and fixed positioning don't.
+  const { clientWidth, clientHeight } = document.documentElement
+  const below = trigger.bottom + GAP + height <= clientHeight
+  return {
+    position: 'fixed',
+    right: clientWidth - trigger.right,
+    marginTop: 0,
+    ...(below ? { top: trigger.bottom + GAP } : { bottom: clientHeight - trigger.top + GAP }),
+  }
 }
 
 /**
@@ -28,13 +55,17 @@ interface Props {
  * list of actions. Arrow keys / Home / End move between enabled items, Escape
  * closes and returns focus to the trigger, and clicking outside or tabbing
  * away closes it. Exists to fold the less common actions into one control
- * where a column of buttons would be cluttered.
+ * where a column of buttons would be cluttered. A floating list also closes
+ * when a scroll moves its trigger or the window resizes, since it would no longer sit by its trigger.
  */
-export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', className }: Props) {
+export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', className, iconOnly, floating }: Props) {
   const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState<CSSProperties>()
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // Where the trigger was when a floating list was placed against it.
+  const placedAt = useRef<DOMRect>(undefined)
 
   const enabled = items.map((item, i) => (item.disabled ? -1 : i)).filter((i) => i >= 0)
 
@@ -56,6 +87,33 @@ export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', c
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open])
+
+  useEffect(() => {
+    if (!open || !floating) return
+    const close = () => setOpen(false)
+    // A scroll event arrives after the scrolling, so one caused by bringing the
+    // clicked trigger into view can land once the list is open. Only a scroll
+    // that moved the trigger from where the list was placed leaves it stranded.
+    function onScroll() {
+      const now = triggerRef.current?.getBoundingClientRect()
+      if (now?.top !== placedAt.current?.top || now?.right !== placedAt.current?.right) close()
+    }
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [open, floating])
+
+  function show() {
+    const trigger = triggerRef.current
+    if (floating && trigger) {
+      placedAt.current = trigger.getBoundingClientRect()
+      setPosition(floatingStyle(placedAt.current, items.length))
+    }
+    setOpen(true)
+  }
 
   function move(delta: 1 | -1) {
     if (enabled.length === 0) return
@@ -96,7 +154,7 @@ export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', c
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === 'ArrowDown' && !open) {
       event.preventDefault()
-      setOpen(true)
+      show()
     }
   }
 
@@ -117,15 +175,18 @@ export function Menu({ label, items, variant = 'secondary', tone, size = 'sm', c
         className={className}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        aria-label={iconOnly ? label : undefined}
+        onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onTriggerKeyDown}
       >
-        {label} <span aria-hidden="true">▾</span>
+        {!iconOnly && <>{label} </>}
+        <span aria-hidden="true">▾</span>
       </Button>
       {open && (
         <div
           role="menu"
           aria-label={label}
+          style={position}
           onKeyDown={onMenuKeyDown}
           className="absolute right-0 z-20 mt-1 min-w-[11rem] rounded border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
         >
