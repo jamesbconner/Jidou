@@ -55,6 +55,10 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">4 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -69,7 +73,7 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -91,9 +95,18 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -118,10 +131,18 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -142,9 +163,18 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -165,10 +195,18 @@ exports[`RSS characterization > all four failures render together > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -364,6 +402,7 @@ exports[`RSS characterization > changing every filter control persists and is re
   "feedFilter": 10,
   "keyFilter": "keyed",
   "nameSearch": "a",
+  "statusFilter": "none",
 }
 `;
 
@@ -418,6 +457,10 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">4 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -432,7 +475,7 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -454,9 +497,18 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -481,10 +533,18 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -505,9 +565,18 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -528,10 +597,18 @@ exports[`RSS characterization > default page DOM and mount requests > dom 1`] = 
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -602,6 +679,10 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">4 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -616,7 +697,7 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -638,9 +719,18 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -665,10 +755,18 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -689,9 +787,18 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -712,10 +819,18 @@ exports[`RSS characterization > diff modal (has_changes=false) opens and closes 
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -793,6 +908,10 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">4 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -807,7 +926,7 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -829,9 +948,18 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -856,10 +984,18 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -880,9 +1016,18 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -903,10 +1048,18 @@ exports[`RSS characterization > diff modal (has_changes=true) opens and closes >
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1004,6 +1157,10 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">4 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1018,7 +1175,7 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1040,9 +1197,18 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1067,10 +1233,18 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1091,9 +1265,18 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1114,10 +1297,18 @@ exports[`RSS characterization > import and publish dispatch show polled task bad
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1179,6 +1370,10 @@ exports[`RSS characterization > loading state before subscriptions arrive > load
 <option value="all">All feeds</option>
 <option value="unlinked">Unlinked</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">0 / 0</span>
 </div>
 <p class="text-sm text-gray-400 dark:text-gray-500">Loading subscriptions…</p>
@@ -1238,6 +1433,10 @@ exports[`RSS characterization > stored filter: active > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">2 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1252,7 +1451,7 @@ exports[`RSS characterization > stored filter: active > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1274,9 +1473,18 @@ exports[`RSS characterization > stored filter: active > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1297,10 +1505,18 @@ exports[`RSS characterization > stored filter: active > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1364,6 +1580,10 @@ exports[`RSS characterization > stored filter: combined > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">1 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1378,7 +1598,7 @@ exports[`RSS characterization > stored filter: combined > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1400,9 +1620,18 @@ exports[`RSS characterization > stored filter: combined > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1466,6 +1695,10 @@ exports[`RSS characterization > stored filter: disabled > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">2 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1480,7 +1713,7 @@ exports[`RSS characterization > stored filter: disabled > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1506,10 +1739,18 @@ exports[`RSS characterization > stored filter: disabled > dom 1`] = `
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1530,10 +1771,18 @@ exports[`RSS characterization > stored filter: disabled > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1597,6 +1846,10 @@ exports[`RSS characterization > stored filter: enabled > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">2 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1611,7 +1864,7 @@ exports[`RSS characterization > stored filter: enabled > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1633,9 +1886,18 @@ exports[`RSS characterization > stored filter: enabled > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1656,9 +1918,18 @@ exports[`RSS characterization > stored filter: enabled > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1722,6 +1993,10 @@ exports[`RSS characterization > stored filter: feed ten > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">1 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1736,7 +2011,7 @@ exports[`RSS characterization > stored filter: feed ten > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1758,9 +2033,18 @@ exports[`RSS characterization > stored filter: feed ten > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1824,6 +2108,10 @@ exports[`RSS characterization > stored filter: inactive > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">2 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1838,7 +2126,7 @@ exports[`RSS characterization > stored filter: inactive > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1864,10 +2152,18 @@ exports[`RSS characterization > stored filter: inactive > dom 1`] = `
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1888,9 +2184,18 @@ exports[`RSS characterization > stored filter: inactive > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -1954,6 +2259,10 @@ exports[`RSS characterization > stored filter: keyed > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">3 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -1968,7 +2277,7 @@ exports[`RSS characterization > stored filter: keyed > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -1990,9 +2299,18 @@ exports[`RSS characterization > stored filter: keyed > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -2013,9 +2331,18 @@ exports[`RSS characterization > stored filter: keyed > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -2036,10 +2363,18 @@ exports[`RSS characterization > stored filter: keyed > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Delta Disabled">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -2103,6 +2438,10 @@ exports[`RSS characterization > stored filter: name > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">1 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -2117,7 +2456,7 @@ exports[`RSS characterization > stored filter: name > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -2139,9 +2478,18 @@ exports[`RSS characterization > stored filter: name > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Alpha Linked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -2205,6 +2553,10 @@ exports[`RSS characterization > stored filter: stub > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">1 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -2219,7 +2571,7 @@ exports[`RSS characterization > stored filter: stub > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -2245,10 +2597,18 @@ exports[`RSS characterization > stored filter: stub > dom 1`] = `
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -2312,6 +2672,10 @@ exports[`RSS characterization > stored filter: unlinked > dom 1`] = `
 <option value="10">Feed Ten</option>
 <option value="11">Feed Eleven</option>
 </select>
+<select aria-label="Show status" class="border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-ocean-400)] dark:bg-gray-800 dark:text-gray-100">
+<option value="all">Any status</option>
+<option value="none">No status</option>
+</select>
 <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">2 / 4</span>
 </div>
 <div class="border rounded-lg p-3">
@@ -2326,7 +2690,7 @@ exports[`RSS characterization > stored filter: unlinked > dom 1`] = `
 <th class="px-3 py-2">Name / Show</th>
 <th class="px-3 py-2 w-20" title="Included in the published YaRSS2 config when you Publish.">In config</th>
 <th class="px-3 py-2 w-24" title="Whether the downloader treats this subscription as live. Jidou controls this flag. A subscription that is not published yet goes live once it is published.">Downloader</th>
-<th class="px-3 py-2 w-36">
+<th class="px-3 py-2 w-52">
 </th>
 </tr>
 </thead>
@@ -2352,10 +2716,18 @@ exports[`RSS characterization > stored filter: unlinked > dom 1`] = `
 </span>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
-<button class="text-xs text-red-400 hover:underline">Delete</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Beta Stub">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>
@@ -2376,9 +2748,18 @@ exports[`RSS characterization > stored filter: unlinked > dom 1`] = `
 </button>
 </td>
 <td class="px-3 py-2">
+<div class="flex flex-col items-end gap-1">
 <div class="flex gap-2 items-center">
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Edit</button>
-<button class="text-xs text-gray-500 dark:text-gray-400 hover:underline">Preview</button>
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled="" title="Link a show to refresh its metadata.">Refresh</button>
+<div class="flex">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 rounded-r-none" type="button">Preview</button>
+<div class="relative">
+<button class="btn px-3 py-1.5 text-xs border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 h-full rounded-l-none border-l-0" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for Gamma Unlinked">
+<span aria-hidden="true">▾</span>
+</button>
+</div>
+</div>
+</div>
 </div>
 </td>
 </tr>

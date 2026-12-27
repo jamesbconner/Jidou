@@ -127,3 +127,87 @@ describe('SubscriptionsTable wording', () => {
     expect(patchRequests()[1].body).toEqual({ active: true })
   })
 })
+
+describe('SubscriptionsTable row actions', () => {
+  const linked = {
+    ...sub(9, 'Linked', '1', true, true),
+    show_id: 42,
+    show: { id: 42, title: 'Linked Show', status: 'Ended', poster_path: null },
+  } as RssSubscriptionRead
+
+  const refreshButton = (name: string) => within(rowOf(name)).getByRole('button', { name: /^refresh/i })
+
+  function openMenu(name: string) {
+    fireEvent.click(within(rowOf(name)).getByRole('button', { name: `More actions for ${name}` }))
+    return within(screen.getByRole('menu'))
+  }
+
+  test('Preview is the visible action; Edit and Delete are behind the arrow', () => {
+    render(<SubscriptionsTable subs={subs} feeds={[]} />, { wrapper: wrapper() })
+
+    const row = within(rowOf('Stub Not Enabled'))
+    expect(row.getByRole('button', { name: 'Preview' })).toBeInTheDocument()
+    expect(row.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+
+    const menu = openMenu('Stub Not Enabled')
+    expect(menu.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit', 'Delete'])
+  })
+
+  test('Delete is not offered while the subscription is in the config', () => {
+    render(<SubscriptionsTable subs={subs} feeds={[]} />, { wrapper: wrapper() })
+
+    const menu = openMenu('Keyed Live')
+    expect(menu.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Edit'])
+  })
+
+  test.each([
+    [true, 1],
+    [false, 0],
+  ])('Delete asks first; confirmed=%s sends %i request', async (confirmed, count) => {
+    vi.spyOn(window, 'confirm').mockReturnValue(confirmed)
+    render(<SubscriptionsTable subs={subs} feeds={[]} />, { wrapper: wrapper() })
+
+    fireEvent.click(openMenu('Stub Not Enabled').getByRole('menuitem', { name: 'Delete' }))
+
+    expect(window.confirm).toHaveBeenCalledWith('Delete subscription "Stub Not Enabled"?')
+    const deletes = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'DELETE')
+    await waitFor(() => expect(deletes()).toHaveLength(count))
+  })
+
+  test('Refresh is disabled for a subscription with no linked show', () => {
+    render(<SubscriptionsTable subs={subs} feeds={[]} />, { wrapper: wrapper() })
+
+    expect(refreshButton('Keyed Live')).toBeDisabled()
+    expect(refreshButton('Keyed Live')).toHaveAttribute('title', 'Link a show to refresh its metadata.')
+  })
+
+  test('Refresh posts once for the linked show and is disabled while pending', async () => {
+    globalThis.fetch = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch
+    render(<SubscriptionsTable subs={[linked]} feeds={[]} />, { wrapper: wrapper() })
+
+    fireEvent.click(refreshButton('Linked'))
+    await waitFor(() => expect(refreshButton('Linked')).toBeDisabled())
+    fireEvent.click(refreshButton('Linked'))
+
+    expect(vi.mocked(fetch).mock.calls.map(([u, init]) => [String(u), init?.method])).toEqual([
+      ['/api/shows/42/refresh-metadata', 'POST'],
+    ])
+  })
+
+  test('a failed Refresh is reported on its own row', async () => {
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 502,
+      statusText: 'Bad Gateway',
+      headers: { get: () => null },
+      json: async () => ({ detail: 'Failed to refresh show metadata from TMDB' }),
+    })) as unknown as typeof fetch
+    const other = { ...linked, id: 10, name: 'Other' }
+    render(<SubscriptionsTable subs={[linked, other]} feeds={[]} />, { wrapper: wrapper() })
+
+    fireEvent.click(refreshButton('Linked'))
+
+    await waitFor(() => expect(within(rowOf('Linked')).getByRole('alert')).toHaveTextContent(/from TMDB/))
+    expect(within(rowOf('Other')).queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, test, expect, vi } from 'vitest'
 import { Menu } from '@/components/ui/Menu'
@@ -161,5 +161,35 @@ describe('Menu', () => {
     const { user } = setup()
     await user.click(trigger())
     expect(screen.getByRole('menu', { name: 'More' })).toBeInTheDocument()
+  })
+})
+
+describe('Menu iconOnly and floating', () => {
+  test('an icon-only trigger shows no text but keeps its accessible name', () => {
+    setup({ iconOnly: true })
+    expect(trigger()).toHaveTextContent(/^▾$/)
+    expect(trigger()).toHaveAccessibleName('More')
+  })
+
+  test.each([
+    ['below the trigger', 100, { top: '124px', bottom: '' }],
+    ['above a trigger near the bottom of the window', 740, { top: '', bottom: '32px' }],
+  ])('a floating menu opens %s', async (_, top, expected) => {
+    const { user } = setup({ floating: true })
+    // jsdom's window is 1024 x 768.
+    trigger().getBoundingClientRect = () => ({ top, bottom: top + 20, right: 1000 }) as DOMRect
+    await user.click(trigger())
+
+    const menu = screen.getByRole('menu')
+    expect(menu.style.position).toBe('fixed')
+    expect(menu.style.right).toBe('24px')
+    expect({ top: menu.style.top, bottom: menu.style.bottom }).toEqual(expected)
+  })
+
+  test.each(['scroll', 'resize'])('a floating menu closes on %s', async (type) => {
+    const { user } = setup({ floating: true })
+    await user.click(trigger())
+    fireEvent(window, new Event(type))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })
