@@ -50,13 +50,14 @@ export function ShowDetailHeader({
     <img src={`${TMDB_BACKDROP}${bannerPath}`} alt="" loading="lazy" className={className} />
   )
 
-  // Year · type · ★ rating · TMDB link · content-type chip. `onImage` picks
+  // Year · type · TMDB status · ★ rating · TMDB link · content-type chip. `onImage` picks
   // light colours for overlaying on a backdrop.
   const metaLine = (onImage: boolean) => (
     <p className={`text-sm mt-1 ${onImage ? 'text-white/80' : 'text-gray-500 dark:text-gray-400'}`}>
       {show.release_date?.slice(0, 4)}
       {show.release_date && ' · '}
       {show.media_type}
+      {show.status && ` · ${show.status}`}
       {show.vote_average != null && ` · ★ ${show.vote_average.toFixed(1)}`}
       {' · '}
       <a

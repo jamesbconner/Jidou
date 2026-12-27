@@ -88,6 +88,21 @@ describe('ShowDetailHeader', () => {
     ).toBeInTheDocument()
   })
 
+  test.each(['hero', 'none'] as const)(
+    'style "%s" shows the TMDB status on the metadata line',
+    (style) => {
+      renderHeader(style, makeShow({ status: 'Returning Series' }))
+
+      expect(screen.getByText(/2020 · tv · Returning Series · ★ 8\.1/)).toBeInTheDocument()
+    },
+  )
+
+  test('the metadata line omits the status when TMDB has none', () => {
+    renderHeader('none', makeShow({ status: null }))
+
+    expect(screen.getByText(/2020 · tv · ★ 8\.1/)).toBeInTheDocument()
+  })
+
   test('hero: the title/actions caption is in normal flow, not an absolute overlay', () => {
     // Regression: an absolutely-positioned overlay inside the aspect-video
     // overflow-hidden card clipped the title when the action row wrapped on
