@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- Development, CI and Docker builds use uv 0.14.0. It is now a pinned dev dependency, so `uv sync --extra dev` installs it, and `.python-version` keeps new environments on Python 3.13.
+
 ## [0.4.22] — 2026-12-27
 
 Hotfix: shows that need a metadata refresh can now be found and refreshed from the RSS page.

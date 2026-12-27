@@ -375,7 +375,7 @@ uv add some-package
 uv add --dev some-package
 
 # Update all dependencies
-uv sync --upgrade
+uv sync --extra dev --upgrade
 
 # Never use pip directly — always use uv
 ```
