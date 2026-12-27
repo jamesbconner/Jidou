@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- MIT `LICENSE` file, matching the licence already declared in `pyproject.toml`.
+
 ## [0.5.1] — 2026-12-27
 
 Hotfix: ESLint 9 reached end of life.

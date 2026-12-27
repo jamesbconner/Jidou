@@ -1,6 +1,17 @@
 # Jidou
 
 [![CI](https://github.com/jamesbconner/jidou/actions/workflows/ci.yml/badge.svg)](https://github.com/jamesbconner/jidou/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/jamesbconner/Jidou/actions/workflows/codeql.yml/badge.svg)](https://github.com/jamesbconner/Jidou/actions/workflows/codeql.yml)
+[![Coverage](https://codecov.io/gh/jamesbconner/Jidou/graph/badge.svg)](https://codecov.io/gh/jamesbconner/Jidou)
+[![Socket: Active](https://img.shields.io/badge/Socket-Active-brightgreen)](https://socket.dev)
+[![License: MIT](https://img.shields.io/github/license/jamesbconner/Jidou)](LICENSE)
+
+[![Version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjamesbconner%2FJidou%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version)](CHANGELOG.md)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fjamesbconner%2FJidou%2Fmain%2Fpyproject.toml)](https://www.python.org/)
+[![React](https://img.shields.io/github/package-json/dependency-version/jamesbconner/Jidou/react?filename=frontend%2Fpackage.json)](https://react.dev/)
+[![TypeScript](https://img.shields.io/github/package-json/dependency-version/jamesbconner/Jidou/dev/typescript?filename=frontend%2Fpackage.json)](https://www.typescriptlang.org/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 
 Jidou ("自動", *automatic*) is a self-hosted TV show and anime management system. It tracks shows via [TMDB](https://www.themoviedb.org/), scans remote SFTP servers for downloaded files, matches files to episodes using an LLM or heuristic fallback, and routes them to your local library — with real-time progress streaming to the browser.
 
