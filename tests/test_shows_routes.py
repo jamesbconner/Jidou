@@ -4013,12 +4013,14 @@ def test_link_file_with_percent_encoded_non_utf8_path(tmp_path: Path) -> None:
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
+        rows_result = MagicMock()
+        rows_result.scalars.return_value.all.return_value = []
         dedup_result = MagicMock()
         dedup_result.scalar_one_or_none.return_value = None
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, dedup_result, refetch_result]
+            side_effect=[show_result, ep_result, rows_result, dedup_result, refetch_result]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -4037,8 +4039,11 @@ def test_link_file_with_percent_encoded_non_utf8_path(tmp_path: Path) -> None:
         assert response.status_code == 200
         assert ep.file_tracked is True
         # Stored form stays encoded — always JSON/DB-safe, and deterministic
-        # so a later scan's dedup check compares like-for-like.
-        assert ep.tracked_filename == encoded_path
+        # so a later scan's dedup check compares like-for-like. The file was
+        # moved into its season folder, byte-for-byte name intact.
+        moved = os.path.join(os.fsencode(str(tmp_path)), b"Season 01", bad_name)
+        assert ep.tracked_filename == encode_path_bytes(os.fsdecode(moved))
+        assert os.path.isfile(moved)
     finally:
         app.dependency_overrides.clear()
 

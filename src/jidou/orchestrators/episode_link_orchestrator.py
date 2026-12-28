@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 
 from sqlalchemy import select
@@ -16,7 +17,11 @@ from jidou.services.file_path_lookup import PathIndex
 from jidou.services.library_layout import final_path_for, unique_destination
 from jidou.services.log_safety import one_line
 from jidou.services.media_boundary import MediaBoundary
-from jidou.services.path_transport import decode_path_bytes, encode_path_bytes
+from jidou.services.path_transport import (
+    decode_path_bytes,
+    decode_path_bytes_for_display,
+    encode_path_bytes,
+)
 from jidou.services.synthetic_file import (
     create_synthetic_import_file,
     is_synthetic_remote_path,
@@ -29,6 +34,11 @@ BUSY_STATUSES = frozenset(
     {FileStatus.DISCOVERED, FileStatus.DOWNLOADING, FileStatus.PENDING, FileStatus.ROUTING}
 )
 """Statuses in which the pipeline owns a file, so it must not be linked by hand."""
+
+
+def _loggable(path: Path) -> str:
+    """One-line form of *path* that is safe to log even with non-UTF-8 bytes."""
+    return one_line(decode_path_bytes_for_display(encode_path_bytes(str(path))))
 
 
 class EpisodeLinkError(Exception):
@@ -76,15 +86,20 @@ class EpisodeLinkOrchestrator:
         shared = any(row.episode_id not in (None, ep.id) for row in rows)
         if shared:
             await self._delete_synthetic([row for row in rows if row.episode_id is None])
-            return await self._create_synthetic(show, ep, path)
+            remote_path = await self._create_synthetic(show, ep, path)
+            logger.info("Linked a shared file to episode id=%d (show id=%d)", ep.id, show.id)
+            return remote_path
 
         final = await self._file_away(show, ep, path)
         real = next((r for r in rows if not is_synthetic_remote_path(r.remote_path)), None)
         await self._delete_synthetic(rows)
         if real is None:
-            return await self._create_synthetic(show, ep, final)
-        await self._relink(real, show, ep, final)
-        return real.remote_path
+            remote_path = await self._create_synthetic(show, ep, final)
+        else:
+            await self._relink(real, show, ep, final)
+            remote_path = real.remote_path
+        logger.info("Linked a file to episode id=%d (show id=%d)", ep.id, show.id)
+        return remote_path
 
     async def _delete_synthetic(self, rows: list[DownloadedFile]) -> None:
         for row in rows:
@@ -99,14 +114,23 @@ class EpisodeLinkOrchestrator:
 
     async def _file_away(self, show: Show, ep: Episode, path: str) -> str:
         """Move *path* into the season folder of *ep* and return where it is now."""
-        source = Path(decode_path_bytes(path))
-        if source.is_symlink() or show.local_path is None:
+        if show.local_path is None:
+            return path
+        root = os.path.abspath(show.local_path)
+        full = os.path.abspath(decode_path_bytes(path))
+        if not full.startswith(os.path.join(root, "")):
+            logger.warning(
+                "Not moving a file reached from outside the show folder (show id=%d)", show.id
+            )
+            return path
+        source = Path(full)
+        if source.is_symlink():
             # Moving a relative link would break it.
             return path
         try:
-            moved = await asyncio.to_thread(self._move, source, show.local_path, ep.season_number)
+            moved = await asyncio.to_thread(self._move, source, root, ep.season_number)
         except OSError as exc:
-            logger.error("Could not move %s into its season folder: %s", one_line(str(source)), exc)
+            logger.error("Could not move %s into its season folder: %s", _loggable(source), exc)
             raise EpisodeLinkError(
                 "Could not move the file into its season folder; see the API log."
             ) from exc
@@ -122,13 +146,13 @@ class EpisodeLinkOrchestrator:
             raise EpisodeLinkError("Destination is outside the configured library folders")
         delete_error = move_file(source, dest)
         if delete_error is None:
-            logger.info("Moved %s → %s", one_line(str(source)), one_line(str(dest)))
+            logger.info("Moved %s → %s", _loggable(source), _loggable(dest))
         else:
             logger.warning(
                 "Moved %s → %s, but could not remove the original "
                 "(likely no delete permission): %s",
-                one_line(str(source)),
-                one_line(str(dest)),
+                _loggable(source),
+                _loggable(dest),
                 delete_error,
             )
         return dest

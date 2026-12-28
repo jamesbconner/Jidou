@@ -19,7 +19,9 @@ from jidou.api.routes.show_local_files import scan_show_local_files
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.show import Show
+from jidou.orchestrators.episode_link_orchestrator import EpisodeLinkOrchestrator
 from jidou.schemas.show_schema import LinkFileRequest, ScannedFileMatch
+from jidou.services.media_boundary import MediaBoundary
 from jidou.services.path_transport import encode_path_bytes
 from jidou.services.synthetic_file import synthetic_remote_path
 
@@ -192,6 +194,19 @@ async def test_link_moves_the_file_into_the_season_folder(
     assert row.local_path == encode_path_bytes(str(dest))
     assert row.remote_path == synthetic_remote_path(encode_path_bytes(str(dest)))
     assert ep.tracked_filename == encode_path_bytes(str(dest))
+
+
+async def test_link_does_not_move_a_file_from_outside_the_show_folder(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show, ep, _ = await _show(session, tmp_path / "show")
+    outside = _media(tmp_path, "elsewhere/Show S02E01.mkv")
+    linker = EpisodeLinkOrchestrator(session, MediaBoundary((str(tmp_path),), ""))
+
+    await linker.link(show, ep, encode_path_bytes(outside))
+
+    assert Path(outside).exists()
+    assert not (tmp_path / "show" / "Season 02").exists()
 
 
 async def test_link_never_overwrites_a_file_at_the_destination(

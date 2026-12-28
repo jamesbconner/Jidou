@@ -626,7 +626,6 @@ async def link_episode_file(
     await db_session.commit()
 
     refreshed = await reload_file_read(db_session, DownloadedFile.remote_path == remote_path)
-    logger.info("Linked a file to episode id=%d (show id=%d)", episode_id, show_id)
     return refreshed
 
 
