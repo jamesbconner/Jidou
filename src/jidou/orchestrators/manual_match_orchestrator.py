@@ -10,7 +10,11 @@ from jidou.errors import InvalidRequestError, NotFoundError
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.show import ContentType, Show
-from jidou.orchestrators._episode_refresh import EpisodeRefresher, TMDBEpisodeRefresher
+from jidou.orchestrators._episode_refresh import (
+    CooldownEpisodeRefresher,
+    EpisodeRefresher,
+    TMDBEpisodeRefresher,
+)
 from jidou.orchestrators._show_provisioning import (
     generate_aliases_best_effort,
     insert_show_or_existing,
@@ -52,6 +56,10 @@ def _fill_missing_show_fields(show: Show, payload: FileMatchRequest) -> None:
         show.content_type = ContentType(payload.content_type)
 
 
+# When each show was last refreshed for a manual match, across requests.
+_recent_refreshes: dict[int, float] = {}
+
+
 class ManualMatchOrchestrator:
     """Orchestrate assigning a show to an unmatched file, or resetting it.
 
@@ -84,7 +92,9 @@ class ManualMatchOrchestrator:
         self.tmdb = tmdb
         self.llm = llm
         self.remote_roots = tuple(remote_roots)
-        self.episode_refresher = episode_refresher or TMDBEpisodeRefresher(session, tmdb)
+        self.episode_refresher = episode_refresher or CooldownEpisodeRefresher(
+            TMDBEpisodeRefresher(session, tmdb), _recent_refreshes
+        )
 
     async def match(self, file: DownloadedFile, payload: FileMatchRequest) -> DownloadedFile:
         """Execute the manual-match pipeline and return the updated file.

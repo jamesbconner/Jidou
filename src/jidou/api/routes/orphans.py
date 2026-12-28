@@ -192,6 +192,9 @@ async def resolve_orphan(
         file.show_id = record.show_id
         file.episode_id = payload.episode_id
         file.matched_by = MatchedBy.MANUAL
+        # A rematch relinks by these numbers, and an episode group switch drops them.
+        file.parsed_season = ep.season_number
+        file.parsed_episode = ep.episode_number
         mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
         queue_for_routing(file, ep)
         logger.info(

@@ -1,6 +1,8 @@
 """Refreshing a show's episode rows from TMDB on demand, for the parse/match step."""
 
 import logging
+import time
+from collections.abc import Callable
 from typing import Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -79,3 +81,47 @@ class TMDBEpisodeRefresher:
             result.episodes_upserted,
         )
         return result.episodes_upserted > 0
+
+
+class CooldownEpisodeRefresher:
+    """:class:`EpisodeRefresher` that asks about a show at most once per cooldown.
+
+    Manual matches arrive one request per file, so assigning a season pack would
+    otherwise re-sync the show from TMDB once for every file. The first refresh
+    leaves its episodes in the database for the rest to find.
+
+    Args:
+        inner: The refresher that does the work.
+        recent: When each show was last refreshed, keyed by show id. Share one
+            mapping between instances for the cooldown to span requests.
+        cooldown: Seconds before a show is refreshed again.
+        clock: Monotonic time source.
+    """
+
+    def __init__(
+        self,
+        inner: EpisodeRefresher,
+        recent: dict[int, float],
+        cooldown: float = 300.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.inner = inner
+        self.recent = recent
+        self.cooldown = cooldown
+        self.clock = clock
+
+    async def refresh_episodes(self, show: Show) -> bool:
+        """Refresh *show*'s episodes unless that was done within the cooldown.
+
+        Args:
+            show: The show whose episodes to refresh.
+
+        Returns:
+            What the inner refresher returned, or False when it was not asked.
+        """
+        now = self.clock()
+        last = self.recent.get(show.id)
+        if last is not None and now - last < self.cooldown:
+            return False
+        self.recent[show.id] = now
+        return await self.inner.refresh_episodes(show)

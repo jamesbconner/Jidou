@@ -110,7 +110,8 @@ def detach_file_from_episode(file: DownloadedFile) -> None:
 
     The file is marked as decided by hand, so Parse leaves it alone, and its
     parsed numbers are dropped, so a show rematch cannot relink it from them.
-    A missing file stays ``MISSING``.
+    Any error message goes too: an unmatched file that carries one is taken to
+    be held for a missing episode. A missing file stays ``MISSING``.
 
     Args:
         file: ``DownloadedFile`` ORM object to mutate in place.
@@ -119,6 +120,7 @@ def detach_file_from_episode(file: DownloadedFile) -> None:
     file.parsed_season = None
     file.parsed_episode = None
     file.duplicate_of_file_id = None
+    file.error_message = None
     file.matched_by = MatchedBy.MANUAL
     if file.status != FileStatus.MISSING:
         file.status = FileStatus.UNMATCHED

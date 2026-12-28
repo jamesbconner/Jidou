@@ -15,7 +15,7 @@ from jidou.models.show import Show
 from jidou.orchestrators.alias_orchestrator import generate_aliases
 from jidou.orchestrators.tmdb_orchestrator import TMDBOrchestrator
 from jidou.schemas.show_schema import RematchRequest
-from jidou.services.episode_tracking import mark_episode_tracked
+from jidou.services.episode_tracking import mark_episode_tracked, queue_for_routing
 from jidou.services.llm_service import LLMService
 from jidou.services.tmdb import TMDBService
 from jidou.services.tmdb_mapping import build_show_fields, fetch_show_metadata, stamp_refreshed
@@ -29,6 +29,19 @@ class TrackingSnapshot(TypedDict):
     tracked_filename: str | None
     tracked_source: str | None
     file_tracked_at: datetime | None
+
+
+def _relink_to(file: DownloadedFile, ep: Episode) -> None:
+    """Point *file* at its episode in the new list, moving it on if it was held.
+
+    Args:
+        file: ``DownloadedFile`` ORM object to mutate in place.
+        ep: The episode with the file's season and episode numbers.
+    """
+    file.episode_id = ep.id
+    # Only a held file carries a reason while unmatched.
+    if file.error_message is not None:
+        queue_for_routing(file, ep)
 
 
 class ShowRematchOrchestrator:
@@ -278,7 +291,7 @@ class ShowRematchOrchestrator:
             if file.parsed_season is not None and file.parsed_episode is not None:
                 new_ep = ep_by_se.get((file.parsed_season, file.parsed_episode))
                 if new_ep is not None:
-                    file.episode_id = new_ep.id
+                    _relink_to(file, new_ep)
                     relinked += 1
                 else:
                     self.session.add(

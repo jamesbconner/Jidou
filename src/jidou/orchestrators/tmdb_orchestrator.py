@@ -205,18 +205,26 @@ def _update_last_air_date(show: Show, episodes: Iterable[Episode]) -> None:
         show.last_air_date = max(aired_dates).isoformat()
 
 
-def _forget_numbering(file: DownloadedFile) -> None:
+def _forget_numbering(file: DownloadedFile, old_season: int | None) -> None:
     """Drop *file*'s episode link and numbers, which belong to the old episode list.
 
     A file still waiting to be moved is held for the user; marking it decided by
-    hand stops Parse from re-reading the old numbering out of its name.
+    hand stops Parse from re-reading the old numbering out of its name. A file
+    caught mid-move keeps its season, which is how the retry finds where it went;
+    one that never left is still held, having no episode number.
 
     Args:
         file: ``DownloadedFile`` ORM object to mutate in place.
+        old_season: Season of the episode the file was linked to, if any.
     """
     file.episode_id = None
-    file.parsed_season = None
     file.parsed_episode = None
+    if file.status == FileStatus.ROUTING:
+        if file.parsed_season is None:
+            file.parsed_season = old_season
+        file.matched_by = MatchedBy.MANUAL
+    else:
+        file.parsed_season = None
     if file.status == FileStatus.MATCHED:
         file.status = FileStatus.UNMATCHED
         file.matched_by = MatchedBy.MANUAL
@@ -589,8 +597,9 @@ class TMDBOrchestrator:
                         downloaded_file_id=backing_file.id if backing_file else None,
                     )
                 )
+        seasons = {ep.id: ep.season_number for ep in episodes}
         for file in files:
-            _forget_numbering(file)
+            _forget_numbering(file, seasons.get(file.episode_id or 0))
         return file_count, watched_only_count
 
     async def sync_episode_group_map(self, show: Show) -> None:

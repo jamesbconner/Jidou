@@ -15,12 +15,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from jidou.api.routes.orphans import resolve_orphan
+from jidou.api.routes.show_episodes import clear_episode_file_tracking
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.orphan import OrphanedTrackingRecord
 from jidou.models.show import Show
 from jidou.orchestrators.manual_match_orchestrator import ManualMatchOrchestrator
 from jidou.orchestrators.route_orchestrator import RouteOrchestrator
+from jidou.orchestrators.show_rematch_orchestrator import ShowRematchOrchestrator
 from jidou.orchestrators.sync_orchestrator import SyncOrchestrator
 from jidou.orchestrators.tmdb_orchestrator import TMDBOrchestrator
 from jidou.schemas.file_schema import FileMatchRequest
@@ -315,3 +317,130 @@ async def test_switching_episode_group_orphans_every_file_and_forgets_its_number
     )
     assert (pending.status, pending.matched_by) == (FileStatus.UNMATCHED, MatchedBy.MANUAL)
     assert pending.parsed_episode is None
+
+
+@pytest.mark.parametrize("unlink", ["episode_page", "patch"])
+async def test_unlinking_drops_the_reason_so_it_does_not_look_held(
+    session: AsyncSession, tmp_path: Path, unlink: str
+) -> None:
+    show = await _show(session, tmp_path)
+    ep = await _episode(session, show, 3)
+    status = FileStatus.ERROR if unlink == "episode_page" else FileStatus.UNMATCHED
+    file = await _file(
+        session,
+        tmp_path,
+        show_id=show.id,
+        episode_id=ep.id,
+        status=status,
+        error_message="move failed",
+    )
+    ep.file_tracked = True
+
+    if unlink == "episode_page":
+        await clear_episode_file_tracking(show.id, ep.id, db_session=session)
+    else:
+        await relink_episode(session, file, None)
+
+    assert (file.status, file.error_message) == (FileStatus.UNMATCHED, None)
+
+
+async def test_a_rematch_that_finds_the_episode_sends_a_held_file_on(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show = await _show(session, tmp_path)
+    ep = await _episode(session, show, 3)
+    file = await _file(
+        session,
+        tmp_path,
+        show_id=show.id,
+        status=FileStatus.UNMATCHED,
+        matched_by=MatchedBy.MANUAL,
+        error_message="No S02E03",
+    )
+
+    await ShowRematchOrchestrator._restore_tracking_and_relink(
+        MagicMock(session=session), show.id, {}
+    )
+
+    assert (file.status, file.episode_id, file.error_message) == (FileStatus.MATCHED, ep.id, None)
+
+
+async def test_resolving_an_orphan_restores_the_numbers_of_a_moved_file(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show = await _show(session, tmp_path)
+    ep = await _episode(session, show, 3)
+    file = await _file(
+        session,
+        tmp_path,
+        show_id=show.id,
+        status=FileStatus.ROUTED,
+        parsed_season=None,
+        parsed_episode=None,
+    )
+    orphan = OrphanedTrackingRecord(
+        show_id=show.id,
+        downloaded_file_id=file.id,
+        tracked_source="match",
+        old_season_number=2,
+        old_episode_number=3,
+    )
+    session.add(orphan)
+    await session.flush()
+
+    await resolve_orphan(orphan.id, OrphanResolveRequest(episode_id=ep.id), db_session=session)
+
+    assert (file.status, file.parsed_season, file.parsed_episode) == (FileStatus.ROUTED, 2, 3)
+
+
+@pytest.mark.parametrize("season", [2, None])
+async def test_a_group_switch_does_not_strand_an_interrupted_move(
+    session: AsyncSession, tmp_path: Path, season: int | None
+) -> None:
+    show = await _show(session, tmp_path)
+    ep = await _episode(session, show, 3)
+    file = await _file(
+        session,
+        tmp_path,
+        show_id=show.id,
+        episode_id=ep.id,
+        status=FileStatus.ROUTING,
+        parsed_season=season,
+    )
+    dest = tmp_path / "show" / "Season 02" / _NAME
+    dest.parent.mkdir(parents=True)
+    Path(file.local_path or "").replace(dest)
+    tmdb = MagicMock()
+    tmdb.get_episode_group = AsyncMock(return_value={"name": "g", "groups": []})
+
+    await TMDBOrchestrator(session, tmdb).apply_episode_group(show, "g")
+    await _router(session, tmp_path).run()
+
+    assert (file.status, file.local_path) == (FileStatus.ROUTED, str(dest))
+
+
+async def test_assigning_several_files_refreshes_the_show_once(
+    session: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    show = await _show(session, tmp_path)
+    refresher = MagicMock()
+    refresher.refresh_episodes = AsyncMock(return_value=False)
+    monkeypatch.setattr(
+        "jidou.orchestrators.manual_match_orchestrator.TMDBEpisodeRefresher",
+        lambda *_: refresher,
+    )
+
+    for number in (3, 4):
+        file = await _file(
+            session,
+            tmp_path,
+            name=f"Example Show S02E0{number}.mkv",
+            status=FileStatus.UNMATCHED,
+            parsed_season=None,
+            parsed_episode=None,
+        )
+        await ManualMatchOrchestrator(session, MagicMock()).match(
+            file, FileMatchRequest(show_id=show.id)
+        )
+
+    refresher.refresh_episodes.assert_awaited_once()
