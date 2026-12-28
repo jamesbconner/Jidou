@@ -26,6 +26,8 @@ def is_within_directory(path: str, root: str) -> bool:
         >>> is_within_directory("/media/movies/../etc/passwd", "/media/movies")
         False
     """
+    if "\x00" in path or "\x00" in root:
+        return False
     try:
         resolved_root = Path(root).resolve()
         resolved_path = Path(path).resolve()

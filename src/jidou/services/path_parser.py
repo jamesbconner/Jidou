@@ -11,7 +11,7 @@ prefix (``C:\\``) is parsed as a Windows path; everything else is treated as POS
 
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
@@ -505,8 +505,22 @@ def _resolve_show_root(show_root: str) -> Path | None:
     return None
 
 
+def _is_permitted(entry: Path, is_allowed: Callable[[Path], bool] | None) -> bool:
+    """Return whether the scan may follow *entry*.
+
+    Only links can lead outside an already permitted directory, so ordinary
+    entries are accepted without the cost of resolving them.
+    """
+    if is_allowed is None or not (entry.is_symlink() or entry.is_junction()):
+        return True
+    return is_allowed(entry)
+
+
 def _unvisited_valid_dirs(
-    current_dir: Path, dirnames: list[str], visited_dirs: set[tuple[int, int]]
+    current_dir: Path,
+    dirnames: list[str],
+    visited_dirs: set[tuple[int, int]],
+    is_allowed: Callable[[Path], bool] | None,
 ) -> list[str]:
     """Filter *dirnames* to those ``os.walk`` should descend into, recording each.
 
@@ -524,7 +538,7 @@ def _unvisited_valid_dirs(
         # Prune invalid directories (e.g. "Sample") before os.walk
         # descends into them, mirroring the SFTP walker's
         # skip-before-recursing rule in file_filters.is_valid_directory.
-        if not is_valid_directory(name):
+        if not is_valid_directory(name) or not _is_permitted(current_dir / name, is_allowed):
             continue
         try:
             child_stat = (current_dir / name).stat()
@@ -538,7 +552,9 @@ def _unvisited_valid_dirs(
     return kept_dirnames
 
 
-def _iter_media_files(root: Path, recursive: bool) -> list[Path] | None:
+def _iter_media_files(
+    root: Path, recursive: bool, is_allowed: Callable[[Path], bool] | None
+) -> list[Path] | None:
     """Collect valid media files under *root*.
 
     Args:
@@ -554,7 +570,11 @@ def _iter_media_files(root: Path, recursive: bool) -> list[Path] | None:
     if not recursive:
         try:
             for entry in root.iterdir():
-                if entry.is_file() and is_valid_media_file(entry.name):
+                if (
+                    is_valid_media_file(entry.name)
+                    and _is_permitted(entry, is_allowed)
+                    and entry.is_file()
+                ):
                     file_paths.append(entry)
         except OSError:
             return None
@@ -575,9 +595,9 @@ def _iter_media_files(root: Path, recursive: bool) -> list[Path] | None:
 
     for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
         current_dir = Path(dirpath)
-        dirnames[:] = _unvisited_valid_dirs(current_dir, dirnames, visited_dirs)
+        dirnames[:] = _unvisited_valid_dirs(current_dir, dirnames, visited_dirs, is_allowed)
         for filename in filenames:
-            if is_valid_media_file(filename):
+            if is_valid_media_file(filename) and _is_permitted(current_dir / filename, is_allowed):
                 file_paths.append(current_dir / filename)
     return file_paths
 
@@ -619,7 +639,11 @@ def _build_entry(
     )
 
 
-def scan_show_directory(show_root: str, recursive: bool = True) -> list[ParsedPathEntry]:
+def scan_show_directory(
+    show_root: str,
+    recursive: bool = True,
+    is_allowed: Callable[[Path], bool] | None = None,
+) -> list[ParsedPathEntry]:
     """Walk an already-known show's own local directory and parse every media file.
 
     Unlike :func:`parse_line`, ``show_dir`` doesn't need to be inferred here —
@@ -670,13 +694,15 @@ def scan_show_directory(show_root: str, recursive: bool = True) -> list[ParsedPa
             false candidates. Defaults to True (the TV/anime behavior,
             where ``show_root`` is exclusive to one show and season
             subdirectories must be descended into).
+        is_allowed: When given, *show_root* and every symlink or junction
+            found under it must satisfy this to be read.
 
     Returns:
         List of :class:`ParsedPathEntry`, one per media file found, sorted
         by path. Empty if *show_root* doesn't exist or isn't a directory.
     """
     root = _resolve_show_root(show_root)
-    if root is None:
+    if root is None or (is_allowed is not None and not is_allowed(root)):
         return []
 
     # root is invariant for the whole walk — encode its derived strings once
@@ -684,7 +710,7 @@ def scan_show_directory(show_root: str, recursive: bool = True) -> list[ParsedPa
     encoded_show_dir = encode_path_bytes(root.name)
     encoded_show_root = encode_path_bytes(str(root))
 
-    file_paths = _iter_media_files(root, recursive)
+    file_paths = _iter_media_files(root, recursive, is_allowed)
     if file_paths is None:
         return []
 

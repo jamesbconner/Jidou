@@ -20,6 +20,9 @@ from jidou.models.rss import RssFeed
 from jidou.models.show import Show
 from tests.test_shows_routes import _make_show, _make_tmdb_mock, _rematch_session
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 _NO_LOCAL_PATH = (
     "Show has no local_path configured; provide local_path or set it via PATCH /shows/{id}/paths"
 )

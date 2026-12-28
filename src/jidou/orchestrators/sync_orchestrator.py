@@ -20,6 +20,7 @@ from jidou.services.callbacks import OnEvent, OnProgress
 from jidou.services.episode_lookup import resolve_episode
 from jidou.services.episode_tracking import link_file_to_episode
 from jidou.services.llm_service import LLMService
+from jidou.services.media_boundary import MediaBoundary
 from jidou.services.sftp_service import SFTPService
 from jidou.services.tmdb import TMDBService
 
@@ -337,7 +338,13 @@ class SyncOrchestrator:
 
         # Phase 5: Route MATCHED files to final local paths
         await _tick(on_phase, 5, "Routing matched files")
-        route_result = await RouteOrchestrator(self.session).run(dry_run=dry_run, on_event=on_event)
+        route_result = await RouteOrchestrator(
+            self.session,
+            MediaBoundary(
+                library_roots=(self.local_tv_path, self.local_anime_path, self.local_movie_path),
+                staging_root=self.local_staging_path,
+            ),
+        ).run(dry_run=dry_run, on_event=on_event)
         await _summary(
             on_event,
             f"Route: {route_result.files_routed} file(s) routed to final paths"

@@ -35,6 +35,9 @@ from jidou.models.episode import Episode
 from jidou.models.show import Show
 from jidou.services.synthetic_file import synthetic_remote_path
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 _SHOW_ID = 7
 _EPISODE_ID = 70
 _EXPECTED_SHOW = {"id": _SHOW_ID, "title": "Linked Show"}

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.api.file_read_query import reload_file_read, select_file_read
-from jidou.api.lookups import get_or_404, get_show_or_404
+from jidou.api.lookups import get_or_404, get_show_or_404, require_library_folder
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
 from jidou.models.episode import Episode
@@ -589,6 +589,7 @@ async def link_episode_file(
     # elsewhere on the host. The detail deliberately doesn't echo the path.
     if not show.local_path:
         raise HTTPException(status_code=422, detail="Show has no local path configured")
+    require_library_folder(show.local_path)
     if not is_within_directory(decode_path_bytes(payload.path), show.local_path):
         raise HTTPException(status_code=422, detail="Path must be inside the show's local path")
 

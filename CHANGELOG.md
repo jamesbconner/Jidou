@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security
+- Media files are now only read, listed or moved inside the configured TV, anime and movie libraries (plus the staging folder for downloads). Setting a show's folder anywhere else is rejected.
+- Symlinks that lead out of the libraries are no longer followed. If a season folder is a link to a drive outside them, move it under a library folder or add that location as a mount inside one.
+
 ### Added
 - MIT `LICENSE` file, matching the licence already declared in `pyproject.toml`.
 

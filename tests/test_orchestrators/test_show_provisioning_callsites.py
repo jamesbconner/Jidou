@@ -21,6 +21,9 @@ from jidou.orchestrators.tmdb_orchestrator import TMDBOrchestrator
 from jidou.schemas.file_schema import FileMatchRequest
 from jidou.schemas.show_schema import ShowCreate
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 # Where each call site resolves ``generate_aliases`` from.
 _SHOW_CREATION_ALIASES = "jidou.orchestrators._show_provisioning.generate_aliases"
 _LAZY_ALIASES = "jidou.orchestrators._show_provisioning.generate_aliases"

@@ -14,6 +14,11 @@ from jidou.orchestrators.route_orchestrator import (
     _final_path_for,
     _unique_destination,
 )
+from jidou.services.media_boundary import MediaBoundary
+
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+_BOUNDARY = MediaBoundary(library_roots=(), staging_root="")
 
 # ---------------------------------------------------------------------------
 # _final_path_for unit tests
@@ -241,7 +246,7 @@ async def test_run_no_matched_files_returns_empty_result() -> None:
     session.commit = AsyncMock()
     session.execute = AsyncMock(return_value=files_result)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 0
@@ -260,7 +265,7 @@ async def test_run_no_local_path_marks_error() -> None:
     show = _make_show(local_path=None)
     session = _make_session([(file, show)])
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_failed == 1
@@ -282,7 +287,7 @@ async def test_run_dry_run_does_not_move_files() -> None:
     session = _make_session([(file, show)])
 
     with patch("shutil.move") as mock_move:
-        orch = RouteOrchestrator(session)
+        orch = RouteOrchestrator(session, _BOUNDARY)
         result = await orch.run(dry_run=True)
 
     mock_move.assert_not_called()
@@ -297,7 +302,7 @@ async def test_run_dry_run_no_local_path_does_not_fail() -> None:
     show = _make_show(local_path=None)
     session = _make_session([(file, show)])
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run(dry_run=True)
 
     # dry_run skips the error branch for missing local_path
@@ -325,7 +330,7 @@ async def test_run_successful_route_moves_file_and_marks_routed(tmp_path: Path) 
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -359,7 +364,7 @@ async def test_run_decodes_percent_encoded_local_path_before_move(tmp_path: Path
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -384,7 +389,7 @@ async def test_run_movie_routes_to_show_root(tmp_path: Path) -> None:
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -411,7 +416,7 @@ async def test_run_source_equals_dest_skips_move(tmp_path: Path) -> None:
     session = _make_session([(file, show)], ep=ep)
 
     with patch("shutil.move") as mock_move:
-        orch = RouteOrchestrator(session)
+        orch = RouteOrchestrator(session, _BOUNDARY)
         result = await orch.run()
 
     mock_move.assert_not_called()
@@ -440,7 +445,7 @@ async def test_run_retry_staging_gone_dest_exists(tmp_path: Path) -> None:
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -470,7 +475,7 @@ async def test_run_crash_before_move_does_not_orphan_file(tmp_path: Path) -> Non
     session = _make_session([(file, show)], ep=ep)
 
     with patch("shutil.move", side_effect=OSError("simulated crash before move")):
-        orch = RouteOrchestrator(session)
+        orch = RouteOrchestrator(session, _BOUNDARY)
         result = await orch.run()
 
     assert result.files_failed == 1
@@ -502,7 +507,7 @@ async def test_run_retry_dest_size_mismatch_not_assumed_to_be_prior_move(
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_failed == 1
@@ -530,7 +535,7 @@ async def test_run_retry_dest_size_unknown_skips_verification(tmp_path: Path) ->
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -561,7 +566,7 @@ async def test_run_collision_appends_numeric_suffix(tmp_path: Path) -> None:
     ep = _make_episode()
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -590,7 +595,7 @@ async def test_run_shutil_failure_marks_error(tmp_path: Path) -> None:
     session = _make_session([(file, show)], ep=ep)
 
     with patch("shutil.move", side_effect=OSError("permission denied")):
-        orch = RouteOrchestrator(session)
+        orch = RouteOrchestrator(session, _BOUNDARY)
         result = await orch.run()
 
     assert result.files_failed == 1
@@ -626,7 +631,7 @@ async def test_run_copy_succeeds_but_delete_fails_marks_routed_with_warning(
         events.append((level, msg, ctx))
 
     with patch("shutil.move", side_effect=_copy_then_fail_to_delete):
-        orch = RouteOrchestrator(session)
+        orch = RouteOrchestrator(session, _BOUNDARY)
         result = await orch.run(on_event=on_event)
 
     assert result.files_routed == 1
@@ -664,7 +669,7 @@ async def test_run_episode_tracking_set_via_episode_id(tmp_path: Path) -> None:
     ep = _make_episode(ep_id=5)
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run()
 
     assert ep.file_tracked is True
@@ -705,7 +710,7 @@ async def test_run_episode_tracking_resolved_via_parsed_numbers(tmp_path: Path) 
     session.commit = AsyncMock()
     session.execute = AsyncMock(side_effect=[files_result, ep_result, orphan_result])
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run()
 
     assert ep.file_tracked is True
@@ -751,7 +756,7 @@ async def test_run_episode_tracking_anime_falls_back_to_season_1(tmp_path: Path)
         side_effect=[files_result, absolute_miss, season_1_hit, orphan_result]
     )
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run()
 
     assert ep.file_tracked is True
@@ -785,7 +790,7 @@ async def test_run_anime_no_season_routes_to_season_dir_via_episode_id(tmp_path:
     # primary key (session.get); the only execute() is the files+shows query.
     session = _make_session([(file, show)], ep=ep)
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     result = await orch.run()
 
     assert result.files_routed == 1
@@ -814,7 +819,7 @@ async def test_run_on_progress_called_per_file() -> None:
     session.execute = AsyncMock(return_value=files_result)
 
     on_progress = AsyncMock()
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run(on_progress=on_progress)
 
     assert on_progress.call_count == 2
@@ -837,7 +842,7 @@ async def test_run_on_event_called_for_skip() -> None:
 
     on_event = AsyncMock()
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run(on_event=on_event)
 
     # on_event should be called for the skipped file
@@ -856,7 +861,7 @@ async def test_run_on_event_called_for_dry_run() -> None:
 
     on_event = AsyncMock()
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run(dry_run=True, on_event=on_event)
 
     # on_event should be called with dry-run message
@@ -878,7 +883,7 @@ async def test_run_on_event_called_on_successful_route(tmp_path: Path) -> None:
 
     on_event = AsyncMock()
 
-    orch = RouteOrchestrator(session)
+    orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run(on_event=on_event)
 
     # on_event should be called with success message
@@ -904,7 +909,7 @@ async def test_run_on_event_called_on_routing_failure(tmp_path: Path) -> None:
 
     # Patch shutil.move to raise an error
     with patch("shutil.move", side_effect=OSError("disk full")):
-        orch = RouteOrchestrator(session)
+        orch = RouteOrchestrator(session, _BOUNDARY)
         await orch.run(on_event=on_event)
 
     # on_event should be called with error message
@@ -952,7 +957,7 @@ async def test_characterize_success_event_and_commit_order(tmp_path: Path) -> No
     ep = _make_episode()
     session, log, on_event = _recording_session([(file, show)], ep=ep)
 
-    result = await RouteOrchestrator(session).run(on_event=on_event)
+    result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     dest = show_dir / "Season 01" / "ep.mkv"
     assert (result.files_routed, result.files_failed) == (1, 0)
@@ -980,7 +985,7 @@ async def test_characterize_retry_branch_commits_once_after_routing_commit(
     ep = _make_episode()
     session, log, on_event = _recording_session([(file, show)], ep=ep)
 
-    result = await RouteOrchestrator(session).run(on_event=on_event)
+    result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     assert (result.files_routed, result.files_failed) == (1, 0)
     assert log == ["flush", "commit", "event:info", "flush", "commit"]
@@ -1007,7 +1012,7 @@ async def test_characterize_already_at_destination(tmp_path: Path) -> None:
     session, log, on_event = _recording_session([(file, show)], ep=ep)
 
     with patch("shutil.move") as mock_move:
-        result = await RouteOrchestrator(session).run(on_event=on_event)
+        result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     mock_move.assert_not_called()
     assert result.files_routed == 1
@@ -1030,7 +1035,7 @@ async def test_characterize_failure_resets_path_and_commits_error(tmp_path: Path
     session, log, on_event = _recording_session([(file, show)], ep=ep)
 
     with patch("shutil.move", side_effect=OSError("disk full")):
-        result = await RouteOrchestrator(session).run(on_event=on_event)
+        result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     assert (result.files_routed, result.files_failed) == (0, 1)
     assert log == ["flush", "commit", "event:error", "flush", "commit"]
@@ -1050,7 +1055,7 @@ async def test_characterize_no_local_path_real_run_flushes_and_commits() -> None
     show.title = "Show"
     session, log, on_event = _recording_session([(file, show)])
 
-    result = await RouteOrchestrator(session).run(on_event=on_event)
+    result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     assert (result.files_routed, result.files_failed) == (0, 1)
     assert log == ["event:warn", "flush", "commit"]
@@ -1074,7 +1079,7 @@ async def test_characterize_dry_run_mixed_files_never_touches_db_or_disk() -> No
     session, log, on_event = _recording_session([(routable, good_show), (skipped, bad_show)])
 
     with patch("shutil.move") as mock_move:
-        result = await RouteOrchestrator(session).run(dry_run=True, on_event=on_event)
+        result = await RouteOrchestrator(session, _BOUNDARY).run(dry_run=True, on_event=on_event)
 
     mock_move.assert_not_called()
     assert (result.files_routed, result.files_failed, result.dry_run) == (1, 0, True)
@@ -1101,7 +1106,7 @@ async def test_characterize_progress_and_events_interleave_in_order(tmp_path: Pa
     async def _event(level: str, msg: str, ctx: dict) -> None:
         order.append(f"event:{level}")
 
-    result = await RouteOrchestrator(session).run(on_progress=_progress, on_event=_event)
+    result = await RouteOrchestrator(session, _BOUNDARY).run(on_progress=_progress, on_event=_event)
 
     assert (result.files_routed, result.files_failed) == (1, 1)
     assert order == [
@@ -1155,7 +1160,7 @@ async def test_route_one_retry_size_mismatch_is_failure(tmp_path: Path) -> None:
     show = _make_show(local_path=str(tmp_path / "media" / "tv" / "Show"))
     session = _make_session([(file, show)], ep=_make_episode())
 
-    outcome = await RouteOrchestrator(session)._route_one(
+    outcome = await RouteOrchestrator(session, _BOUNDARY)._route_one(
         file, show, dry_run=False, sink=EventSink(None, swallow_errors=True)
     )
 
@@ -1171,7 +1176,7 @@ async def test_route_one_dry_run_no_local_path_is_skipped_without_commit() -> No
     show = _make_show(local_path=None)
     session = _make_session([(file, show)])
 
-    outcome = await RouteOrchestrator(session)._route_one(
+    outcome = await RouteOrchestrator(session, _BOUNDARY)._route_one(
         file, show, dry_run=True, sink=EventSink(None, swallow_errors=True)
     )
 
@@ -1200,7 +1205,7 @@ async def test_characterize_tracking_failure_after_move_counts_routed_and_failed
     files_result.all.return_value = [(file, show)]
     session.execute = AsyncMock(side_effect=[files_result, RuntimeError("db gone")])
 
-    result = await RouteOrchestrator(session).run(on_event=on_event)
+    result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     dest = tmp_path / "show" / "Season 01" / "ep.mkv"
     assert [c.args[0] for c in on_event.await_args_list] == ["info", "error"]

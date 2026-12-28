@@ -4,10 +4,14 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from fastapi.testclient import TestClient
 
 from jidou.main import app
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
+
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
 
 
 def _make_file(

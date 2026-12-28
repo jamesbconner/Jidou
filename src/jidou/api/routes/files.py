@@ -34,6 +34,7 @@ from jidou.services.file_relink import (
 )
 from jidou.services.folder_routing import ids_in_folder, is_below_scan_root
 from jidou.services.llm_service import LLMService
+from jidou.services.media_boundary import MediaBoundary
 from jidou.services.path_transport import decode_path_bytes
 from jidou.services.show_search import escape_like
 from jidou.services.tmdb import TMDBService
@@ -197,9 +198,14 @@ async def verify_paths(payload: VerifyPathsRequest) -> VerifyPathsResponse:
     # local-directory walk in the scan-local-files endpoint. Paths are stored
     # encoded (literal '%' as '%25', non-UTF-8 bytes escaped) so must be
     # decoded before touching disk, same as link-file/RouteOrchestrator.
-    exists = await asyncio.to_thread(
-        lambda: [Path(decode_path_bytes(p)).is_file() for p in payload.paths]
-    )
+    # Paths outside the media folders are reported absent without being touched,
+    # so this can't be used to probe the rest of the host.
+    boundary = MediaBoundary.from_settings(settings)
+
+    def _exists(path: str) -> bool:
+        return boundary.in_media(path) and Path(path).is_file()
+
+    exists = await asyncio.to_thread(lambda: [_exists(decode_path_bytes(p)) for p in payload.paths])
     return VerifyPathsResponse(
         existing=[p for p, ok in zip(payload.paths, exists, strict=True) if ok]
     )

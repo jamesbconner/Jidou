@@ -6,6 +6,7 @@ import pytest
 
 from jidou.api.dependencies import verify_api_key
 from jidou.main import app
+from jidou.services.media_boundary import MediaBoundary
 
 
 @pytest.fixture(autouse=True)
@@ -43,5 +44,19 @@ def _mock_external_services():
         patch("jidou.services.pubsub_subscriber.pubsub_subscriber.start", mock_pubsub_start),
         patch("jidou.services.pubsub_subscriber.pubsub_subscriber.stop", mock_pubsub_stop),
         patch("redis.asyncio.from_url", return_value=mock_redis),
+    ):
+        yield
+
+
+@pytest.fixture
+def any_media_folder():
+    """Treat every path as inside the media folders.
+
+    For tests of other behaviour that use temporary or made-up folders.
+    Confinement itself is covered by ``test_media_boundary.py``.
+    """
+    with (
+        patch.object(MediaBoundary, "in_library", return_value=True),
+        patch.object(MediaBoundary, "in_media", return_value=True),
     ):
         yield

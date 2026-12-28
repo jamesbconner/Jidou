@@ -3,7 +3,9 @@
 from celery import shared_task
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jidou.config import settings
 from jidou.orchestrators.route_orchestrator import RouteOrchestrator
+from jidou.services.media_boundary import MediaBoundary
 from jidou.workers._harness import (
     EventFn,
     ProgressFn,
@@ -44,7 +46,7 @@ async def _route_files(
         on_event: EventFn,
         set_total: SetTotalFn,
     ) -> WorkflowResult:
-        result = await RouteOrchestrator(session).run(
+        result = await RouteOrchestrator(session, MediaBoundary.from_settings(settings)).run(
             dry_run=dry_run,
             on_progress=on_progress,
             on_event=on_event,

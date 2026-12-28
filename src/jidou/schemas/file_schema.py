@@ -8,6 +8,7 @@ from jidou.config import settings
 from jidou.models.downloaded_file import FileStatus, IgnoredReason, MatchedBy
 from jidou.models.show import ContentType
 from jidou.schemas._base import MediaType, ORMModel, RequestModel
+from jidou.schemas.library_path import LibraryPath
 from jidou.services.folder_routing import FolderCandidate, folder_candidate
 
 
@@ -95,7 +96,7 @@ class FileMatchRequest(RequestModel):
         default=None,
         description="TMDB media type ('tv' or 'movie') for the correct details endpoint",
     )
-    local_path: str | None = Field(
+    local_path: LibraryPath | None = Field(
         default=None,
         description="Local filesystem root for this show (required when creating via tmdb_id)",
     )

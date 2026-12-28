@@ -10,7 +10,9 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jidou.config import settings
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.services.media_boundary import MediaBoundary
 from jidou.services.path_transport import decode_path_bytes
 from jidou.services.synthetic_file import SYNTHETIC_IMPORT_SCHEME
 
@@ -79,7 +81,13 @@ async def reconcile_local_file_existence(
         DownloadedFile.status.not_in(_IN_FLIGHT_STATUSES),
         ~DownloadedFile.remote_path.like(f"{SYNTHETIC_IMPORT_SCHEME}%"),
     )
-    rows = list((await db_session.execute(stmt)).scalars().all())
+    boundary = MediaBoundary.from_settings(settings)
+    # A row outside the media folders can't be checked, so its status is left as is.
+    rows = [
+        row
+        for row in (await db_session.execute(stmt)).scalars().all()
+        if row.local_path is not None and boundary.in_media(decode_path_bytes(row.local_path))
+    ]
     if not rows:
         return ReconciliationResult(marked_missing=0, restored=0)
 

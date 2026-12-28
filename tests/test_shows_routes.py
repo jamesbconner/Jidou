@@ -13,6 +13,9 @@ from jidou.main import app
 from jidou.models.episode import Episode
 from jidou.models.show import Show
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 
 def _make_tmdb_mock() -> AsyncMock:
     """Return an AsyncMock TMDB service with common supplemental calls pre-configured.
