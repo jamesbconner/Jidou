@@ -135,13 +135,6 @@ exports[`AddShowFromFeedPane characterization > hand edit previews after the deb
       "parsed_name": "Brand New Show",
       "regex_exclude": "FRENCH",
       "regex_exclude_ignorecase": true,
-      "regex_include": null,
-      "regex_include_ignorecase": true,
-    },
-    {
-      "parsed_name": "Brand New Show",
-      "regex_exclude": "FRENCH",
-      "regex_exclude_ignorecase": true,
       "regex_include": "Edited",
       "regex_include_ignorecase": true,
     },
@@ -162,7 +155,6 @@ exports[`AddShowFromFeedPane characterization > hand edit previews after the deb
   "GET /api/shows/tmdb/search?query=Brand%20New%20Show&media_type=multi",
   "GET /api/shows/index",
   "POST /api/rss/feeds/7/suggest-regex",
-  "POST /api/rss/feeds/7/test-regex",
   "POST /api/rss/feeds/7/test-regex",
   "POST /api/rss/feeds/7/test-regex",
 ]

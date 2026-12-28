@@ -267,6 +267,24 @@ describe('AddShowFromFeedPane', () => {
     })
   })
 
+  test('a preview never pairs the edited box with a value the form did not hold', async () => {
+    handlers['/suggest-regex'] = { body: suggestion }
+    handlers['/test-regex'] = { body: { matched_titles: [], unmatched_titles: [], total: 0 } }
+    renderPane(libraryGroup())
+    await waitFor(() => expect(screen.getByLabelText('Include regex')).toHaveValue(suggestion.regex_include))
+
+    // Edit one box well inside the debounce window of the other.
+    await new Promise((r) => setTimeout(r, 100))
+    fireEvent.change(screen.getByLabelText('Include regex'), { target: { value: 'Brand.*05' } })
+    await new Promise((r) => setTimeout(r, 700))
+
+    const previewed = calls
+      .filter((c) => c.url.includes('/test-regex'))
+      .map((c) => JSON.parse(c.init!.body as string))
+      .map((b) => [b.regex_include, b.regex_exclude])
+    expect(previewed).toEqual([['Brand.*05', 'FRENCH']])
+  })
+
   test('an empty include shows the YaRSS2 caveat and does not call the preview', async () => {
     handlers['/suggest-regex'] = { status: 422, body: { detail: 'LLM provider is not configured' } }
     renderPane(libraryGroup())
