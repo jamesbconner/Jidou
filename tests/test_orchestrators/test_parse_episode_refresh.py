@@ -32,6 +32,16 @@ def _refresher(*, added: bool = True) -> MagicMock:
     return refresher
 
 
+def _by_number(resolve: AsyncMock):
+    """Stand in for ``resolve_by_number``: one scripted answer per lookup attempt."""
+
+    async def lookup(_session, _show_id, _map, season, episode, **_kwargs):
+        ep = await resolve()
+        return None if ep is None else (ep, season, episode)
+
+    return lookup
+
+
 async def _run(
     files: list,
     show: MagicMock,
@@ -47,7 +57,7 @@ async def _run(
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(side_effect=parsed_by_file)),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", resolve),
+        patch(f"{_MOD}.resolve_by_number", _by_number(resolve)),
         patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=(None, None, None))),
         patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
@@ -268,7 +278,7 @@ async def _dry_run(show, parsed, *, resolve_result, on_event=None):
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=parsed)),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", resolve),
+        patch(f"{_MOD}.resolve_by_number", _by_number(resolve)),
     ):
         result = await ParseOrchestrator(session, llm=None).run(dry_run=True, on_event=on_event)
     return result, file1, resolve
@@ -384,7 +394,7 @@ async def test_llm_title_match_stays_in_the_parsed_season(found_season, accepted
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(side_effect=[_parsed(season=3, episode=1)])),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=None)),
+        patch(f"{_MOD}.resolve_by_number", AsyncMock(return_value=None)),
         patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=(hit, found_season, 1))),
         patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
@@ -409,7 +419,10 @@ async def test_a_filename_season_tmdb_does_not_list_is_remapped_before_giving_up
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(side_effect=[_parsed(season=2, episode=5)])),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_with_season", AsyncMock(return_value=(hit, 1, 17))),
+        patch(
+            "jidou.services.episode_file_matching.resolve_with_season",
+            AsyncMock(return_value=(hit, 1, 17)),
+        ),
         patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
     ):

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.7] — 2026-12-28
+
+Hotfix: Parse reads the season folder, and looks episodes up the way Scan does.
+
+### Fixed
+- A downloaded file in a `Season 3` folder could be matched to a Season 1 episode when its filename named the show. Parse now takes the season from the filename, then a season name, then the folder.
+- Parse left a file in a season folder unmatched when its number only resolved as an absolute one.
+- Parse guessed from the LLM or an absolute number before refreshing a show's episode list. It now refreshes first.
+- A filename stating season 2 or later is no longer read as an absolute number, in Parse, **Scan Local Files** and path import. An `S02E14` that TMDB does not list is left unmatched instead of linked to an old episode; so is a continuously numbered `S02E30` with no episode group.
+
 ## [0.5.6] — 2026-12-28
 
 Hotfix: a season named by a folder or filename is no longer silently swapped for another.

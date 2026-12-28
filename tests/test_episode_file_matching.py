@@ -686,3 +686,18 @@ async def test_a_rejected_hit_is_reported() -> None:
         )
 
     assert events == ["Ignored S01E05 for 'file.mkv': the file says season 3"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("filename_season", "accepted"), [(2, False), (1, True), (None, True)])
+async def test_a_filename_stating_a_later_season_skips_the_absolute_number(
+    filename_season: int | None, accepted: bool
+) -> None:
+    season = filename_season or 2
+    hit = _make_episode(id=9, show_id=1, season=season, episode=2)
+    entry = _entry(season, 14, season_from_folder=True)
+    entry.filename_season = filename_season
+
+    ep = await _match_with_hits(entry, absolute=hit)
+
+    assert ep is (hit if accepted else None)

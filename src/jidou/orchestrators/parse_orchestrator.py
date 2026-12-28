@@ -22,15 +22,14 @@ from jidou.services.alias_handling import (
 )
 from jidou.services.callbacks import OnEvent, OnProgress
 from jidou.services.duplicate_files import find_duplicate_original
-from jidou.services.episode_file_matching import resolve_with_season
-from jidou.services.episode_lookup import resolve_episode
+from jidou.services.episode_file_matching import resolve_by_number, resolve_with_season
 from jidou.services.episode_match_llm import llm_match_episode
 from jidou.services.episode_tracking import dismiss_orphans_for_file, link_file_to_episode
 from jidou.services.filename_parser import FilenameParseResult, heuristic_se, parse_filename
-from jidou.services.folder_routing import FolderCandidate, folder_candidate
+from jidou.services.folder_routing import FolderCandidate, folder_candidate, folder_season
 from jidou.services.llm_service import LLMService
 from jidou.services.path_resolution import auto_local_path_for
-from jidou.services.season_folders import season_accepts
+from jidou.services.season_folders import may_read_as_absolute, season_accepts
 from jidou.services.show_lookup import find_show_by_exact_name, find_show_by_name
 from jidou.services.specials import SPECIALS_SEASON, wants_specials
 
@@ -202,9 +201,7 @@ class ParseOrchestrator:
     ) -> ParseOutcome:
         """Match *file* to the show its folder names.
 
-        A season the filename does not give is taken from the folder and kept on
-        ``file.parsed_season``, so it survives a missing episode. No alias is written
-        (the folder already equalled the show's title or an alias).
+        No alias is written (the folder already equalled the show's title or an alias).
 
         Args:
             file: The file being matched.
@@ -224,8 +221,6 @@ class ParseOrchestrator:
             f"Matched {file.original_filename!r} by folder {folder.name!r} → {show.title!r}",
             {"file_id": file.id, "show_id": show.id, "folder": folder.name},
         )
-        if season is None and folder.season is not None:
-            season = file.parsed_season = folder.season
         return await self._apply_match(
             file,
             show,
@@ -236,6 +231,22 @@ class ParseOrchestrator:
             llm_active=llm_active,
             sink=sink,
         )
+
+    def _season_from_folder(self, file: DownloadedFile, show: Show) -> int | None:
+        """Return the season *file*'s folders name, for a show that has episodes.
+
+        Callers use it only when neither the filename nor a season name gave one.
+
+        Args:
+            file: The file whose ``remote_path`` is inspected.
+            show: The matched show; movies have no seasons.
+
+        Returns:
+            The season, or None.
+        """
+        if show.media_type == "movie":
+            return None
+        return folder_season(file.remote_path, self.remote_roots)
 
     async def _find_show_by_folder(
         self, file: DownloadedFile
@@ -287,94 +298,110 @@ class ParseOrchestrator:
                 show.id,
             )
 
-    async def _resolve_matched_episode(
+    async def _resolve_by_numbers(
         self,
         file: DownloadedFile,
         show: Show,
         season: int | None,
         episode: int | None,
         *,
-        llm_active: bool,
         sink: EventSink,
-        remap_groups: bool = False,
+        remap_groups: bool,
+        try_absolute: bool,
     ) -> tuple[Episode | None, int | None, int | None]:
-        """Find the episode row for a matched show, falling back to an LLM title match.
+        """Find the episode row the parsed numbers point to.
 
         Args:
-            file: The file being matched (its parsed numbers are updated by the fallback).
+            file: The file being matched; on a hit its parsed numbers become the row's.
             show: The matched show.
-            season: Parsed season number, if any.
-            episode: Parsed episode number, if any.
-            llm_active: Whether an LLM is configured and available for this run.
-            sink: Event sink forwarded to the LLM matcher.
-            remap_groups: Set for a season taken from a season name: the
-                episode-group remap is tried even without a stored map, and a
-                title match must be in exactly that season.
+            season: Season number, if any.
+            episode: Episode number, if any.
+            sink: Event sink.
+            remap_groups: Set for a season taken from a season name: only that
+                season and its episode-group remap count, never an absolute number.
+            try_absolute: Also read the number as an absolute one.
 
         Returns:
-            ``(episode_row, season, episode)``; the numbers are the remapped or
-            LLM ones when either supplied them.
+            ``(episode_row, season, episode)``; the row is None on a miss.
         """
-        # A later season that the show's episode groups know under another number
-        # is remapped before anything else, as a dry run does.
-        if (
-            season is not None
-            and episode is not None
-            and (remap_groups or (season > 1 and show.episode_group_map))
-        ):
+        if episode is None:
+            return None, season, episode
+        hit: tuple[Episode, int | None, int] | None
+        if remap_groups and season is not None:
             hit = await resolve_with_season(
                 self.session, show.id, show.episode_group_map, season, episode
             )
-            ep = None
-            if hit is not None:
-                ep, season, episode = hit
-                file.parsed_season = season
-                file.parsed_episode = episode
         else:
-            ep = await resolve_episode(self.session, show.id, season, episode)
-        if ep is None and llm_active:
-            # No number matched a known episode (or none was found
-            # at all) -- last resort: match by title against the
-            # show's full episode list before giving up.
-            ep, llm_ep_season, llm_ep_num = await llm_match_episode(
+            hit = await resolve_by_number(
                 self.session,
-                self.llm,
                 show.id,
-                show.title,
-                file.original_filename,
+                show.episode_group_map,
+                season,
+                episode,
+                declared=season,
+                filename=file.original_filename,
+                try_absolute=try_absolute,
                 on_event=sink,
             )
-            if ep is not None and remap_groups and ep.season_number != season:
-                # A season name fixes the season; a title guess from another
-                # season would misfile the arc all over again.
-                logger.info(
-                    "Ignoring LLM episode match S%sE%s for %s: season name says season %s",
-                    llm_ep_season,
-                    llm_ep_num,
-                    file.original_filename,
-                    season,
-                )
-                ep = None
-            if ep is not None and not season_accepts(season, ep.season_number):
-                logger.info(
-                    "Ignoring LLM episode match S%sE%s for %s: the file says season %s",
-                    llm_ep_season,
-                    llm_ep_num,
-                    file.original_filename,
-                    season,
-                )
-                await sink(
-                    "warn",
-                    f"Ignored S{ep.season_number:02d}E{ep.episode_number:02d} for "
-                    f"{file.original_filename!r}: the file says season {season}",
-                    {"file_id": file.id, "episode_id": ep.id},
-                )
-                ep = None
-            if ep is not None:
-                season = llm_ep_season if llm_ep_season is not None else season
-                episode = llm_ep_num if llm_ep_num is not None else episode
-                file.parsed_season = season
-                file.parsed_episode = episode
+        if hit is None:
+            return None, season, episode
+        ep, hit_season, hit_episode = hit
+        # An absolute or remapped hit is numbered differently from the filename;
+        # routing and show rematches follow these fields.
+        file.parsed_season = ep.season_number
+        file.parsed_episode = ep.episode_number
+        return ep, hit_season, hit_episode
+
+    async def _resolve_by_title(
+        self,
+        file: DownloadedFile,
+        show: Show,
+        season: int | None,
+        episode: int | None,
+        *,
+        sink: EventSink,
+        remap_groups: bool,
+    ) -> tuple[Episode | None, int | None, int | None]:
+        """Ask the LLM to pick the episode from the show's list, keeping the season.
+
+        Args:
+            file: The file being matched (its parsed numbers are updated on a hit).
+            show: The matched show.
+            season: Season number, if any.
+            episode: Episode number, if any.
+            sink: Event sink forwarded to the LLM matcher.
+            remap_groups: Set for a season taken from a season name, which the
+                answer must match exactly.
+
+        Returns:
+            ``(episode_row, season, episode)``; the numbers are the LLM's on a hit.
+        """
+        ep, llm_season, llm_episode = await llm_match_episode(
+            self.session,
+            self.llm,
+            show.id,
+            show.title,
+            file.original_filename,
+            on_event=sink,
+        )
+        if ep is None:
+            return None, season, episode
+        # A season name fixes the season exactly; a stated season 1 accepts any.
+        allowed = (
+            ep.season_number == season if remap_groups else season_accepts(season, ep.season_number)
+        )
+        if not allowed:
+            message = (
+                f"Ignored S{llm_season or 0:02d}E{llm_episode or 0:02d} for "
+                f"{file.original_filename!r}: the file says season {season}"
+            )
+            logger.info(message)
+            await sink("warn", message, {"file_id": file.id, "episode_id": ep.id})
+            return None, season, episode
+        season = llm_season if llm_season is not None else season
+        episode = llm_episode if llm_episode is not None else episode
+        file.parsed_season = season
+        file.parsed_episode = episode
         return ep, season, episode
 
     def _backfill_content_type(
@@ -464,13 +491,16 @@ class ParseOrchestrator:
             content_type: Raw parsed content type, used for the show backfill.
             llm_active: Whether an LLM is configured and available for this run.
             sink: Event sink.
-            remap_groups: Forwarded to :meth:`_resolve_matched_episode`.
+            remap_groups: Forwarded to :meth:`_resolve_with_refresh`.
 
         Returns:
             ``UNMATCHED`` when a non-movie episode could not be resolved,
             otherwise ``MATCHED``.
         """
         file.show_id = show.id
+        absolute_allowed = remap_groups is False and may_read_as_absolute(season)
+        if season is None and (season := self._season_from_folder(file, show)) is not None:
+            file.parsed_season = season
         ep, season, episode = await self._resolve_with_refresh(
             file,
             show,
@@ -479,6 +509,7 @@ class ParseOrchestrator:
             llm_active=llm_active,
             sink=sink,
             remap_groups=remap_groups,
+            absolute_allowed=absolute_allowed,
         )
         unresolved = ep is None and show.media_type != "movie"
         if ep is None:
@@ -530,45 +561,54 @@ class ParseOrchestrator:
         llm_active: bool,
         sink: EventSink,
         remap_groups: bool,
+        absolute_allowed: bool,
     ) -> tuple[Episode | None, int | None, int | None]:
-        """Resolve the episode, refreshing the show's episodes once on a miss.
+        """Resolve the episode: by season, after a refresh, by absolute number, by title.
 
         A miss on a non-movie show usually means TMDB data for a new season or
-        episode has not been synced yet. The refresh runs at most once per show
-        per run, and the lookup is retried only if it brought in new episodes.
+        episode has not been synced yet, so the show's episodes are refreshed (at
+        most once per show per run) and the lookup retried before any guess. A
+        number read as absolute, or an LLM pick from an outdated list, would
+        otherwise link a new episode to an old one.
 
         Args:
             file: The file being matched.
             show: The matched show.
-            season: Parsed season number, if any.
-            episode: Parsed episode number, if any.
+            season: Season number, if any.
+            episode: Episode number, if any.
             llm_active: Whether an LLM is configured and available for this run.
             sink: Event sink.
-            remap_groups: Forwarded to :meth:`_resolve_matched_episode`.
+            remap_groups: Set for a season taken from a season name.
+            absolute_allowed: Whether the number may be read as an absolute one.
 
         Returns:
-            ``(episode_row, season, episode)`` as :meth:`_resolve_matched_episode`.
+            ``(episode_row, season, episode)``; the row is None on a miss.
         """
-        resolved = await self._resolve_matched_episode(
-            file,
-            show,
-            season,
-            episode,
-            llm_active=llm_active,
-            sink=sink,
-            remap_groups=remap_groups,
-        )
-        if resolved[0] is not None or not await self._refresh_for_miss(file, show, sink):
-            return resolved
-        return await self._resolve_matched_episode(
-            file,
-            show,
-            resolved[1],
-            resolved[2],
-            llm_active=llm_active,
-            sink=sink,
-            remap_groups=remap_groups,
-        )
+
+        async def by_numbers(
+            try_absolute: bool,
+        ) -> tuple[Episode | None, int | None, int | None]:
+            return await self._resolve_by_numbers(
+                file,
+                show,
+                season,
+                episode,
+                sink=sink,
+                remap_groups=remap_groups,
+                try_absolute=try_absolute,
+            )
+
+        # Without a season the absolute number is the only number lookup there is.
+        resolved = await by_numbers(season is None)
+        if resolved[0] is None and await self._refresh_for_miss(file, show, sink):
+            resolved = await by_numbers(season is None)
+        if resolved[0] is None and season is not None and absolute_allowed:
+            resolved = await by_numbers(True)
+        if resolved[0] is None and llm_active:
+            resolved = await self._resolve_by_title(
+                file, show, season, episode, sink=sink, remap_groups=remap_groups
+            )
+        return resolved
 
     async def _refresh_for_miss(self, file: DownloadedFile, show: Show, sink: EventSink) -> bool:
         """Refresh *show*'s episodes after a lookup miss, if that is allowed and useful.
@@ -646,8 +686,7 @@ class ParseOrchestrator:
         show_name = parsed.show_name
         dry_show = await self._find_show(show_name) if show_name else None
         if dry_show is None and (by_folder := await self._find_show_by_folder(file)) is not None:
-            dry_show, folder = by_folder
-            season = season if season is not None else folder.season
+            dry_show, _ = by_folder
             show_name = None
         logger.info(
             "[DRY RUN] %s → show=%r S%sE%s confidence=%.2f match=%s",
@@ -695,7 +734,7 @@ class ParseOrchestrator:
         alias_season: int | None = None
         if season is None and show_name:
             label = unmapped_arc_label(show_name, show)
-            if label is not None:
+            if label is not None and self._season_from_folder(file, show) in (None, 1):
                 await sink(
                     "info",
                     f"[Dry run] Would leave unmatched (unmapped arc {label!r}): "
@@ -704,7 +743,18 @@ class ParseOrchestrator:
                 )
                 return ParseOutcome.UNMATCHED
             alias_season = season_for_name(show_name, show)
-        if not await self._preview_episode_exists(show, alias_season or season, episode):
+        absolute_allowed = may_read_as_absolute(season)
+        wanted = alias_season if alias_season is not None else season
+        if wanted is None:
+            wanted = self._season_from_folder(file, show)
+        if not await self._preview_episode_exists(
+            file,
+            show,
+            wanted,
+            episode,
+            remap_groups=alias_season is not None,
+            absolute_allowed=absolute_allowed,
+        ):
             await sink(
                 "info",
                 f"[Dry run] Would leave unmatched unless the episode refresh finds it: "
@@ -721,7 +771,14 @@ class ParseOrchestrator:
         return ParseOutcome.MATCHED
 
     async def _preview_episode_exists(
-        self, show: Show, season: int | None, episode: int | None
+        self,
+        file: DownloadedFile,
+        show: Show,
+        season: int | None,
+        episode: int | None,
+        *,
+        remap_groups: bool,
+        absolute_allowed: bool,
     ) -> bool:
         """Read-only check that a real run would find the file's episode without a refresh.
 
@@ -729,22 +786,37 @@ class ParseOrchestrator:
         "unmatched unless the refresh finds it". Movies have no episode rows.
 
         Args:
+            file: The file being previewed.
             show: The matched show.
-            season: Season to look up (a season-name season takes precedence).
+            season: Season to look up, from the filename, season name or folder.
             episode: Episode number to look up.
+            remap_groups: Set for a season taken from a season name.
+            absolute_allowed: Whether the number may be read as an absolute one.
 
         Returns:
             True for a movie or when the episode row exists.
         """
         if show.media_type == "movie":
             return True
-        if episode is not None and season is not None and show.episode_group_map is not None:
+        if episode is None:
+            return False
+        hit: tuple[Episode, int | None, int] | None
+        if remap_groups and season is not None:
             hit = await resolve_with_season(
                 self.session, show.id, show.episode_group_map, season, episode
             )
-            if hit is not None:
-                return True
-        return await resolve_episode(self.session, show.id, season, episode) is not None
+        else:
+            hit = await resolve_by_number(
+                self.session,
+                show.id,
+                show.episode_group_map,
+                season,
+                episode,
+                declared=season,
+                filename=file.original_filename,
+                try_absolute=season is None or absolute_allowed,
+            )
+        return hit is not None
 
     async def _flag_low_confidence(
         self, file: DownloadedFile, confidence: float, sink: EventSink
@@ -941,7 +1013,7 @@ class ParseOrchestrator:
             if show is not None and season is None and parsed.show_name:
                 # "<show> - <arc>" names a season the filename does not number.
                 label = unmapped_arc_label(parsed.show_name, show)
-                if label is not None:
+                if label is not None and self._season_from_folder(file, show) in (None, 1):
                     decided = await self._flag_unmapped_arc(file, show, label, sink)
                     await self.session.flush()
                     return decided

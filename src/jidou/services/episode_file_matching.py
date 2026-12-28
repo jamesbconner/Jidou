@@ -18,7 +18,7 @@ from jidou.services.episode_match_llm import llm_match_episode, llm_parse_episod
 from jidou.services.llm_service import LLMService
 from jidou.services.path_parser import ParsedPathEntry
 from jidou.services.path_transport import basename_any
-from jidou.services.season_folders import season_accepts
+from jidou.services.season_folders import may_read_as_absolute, season_accepts
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,56 @@ async def resolve_with_season(
     return None
 
 
+async def resolve_by_number(
+    session: AsyncSession,
+    show_id: int,
+    episode_group_map: dict[str, object] | None,
+    season: int | None,
+    episode: int,
+    *,
+    declared: int | None,
+    filename: str,
+    absolute: int | None = None,
+    try_absolute: bool = True,
+    on_event: OnEvent | None = None,
+) -> tuple[Episode, int | None, int] | None:
+    """Look an episode up by its numbers: season, then episode groups, then absolute.
+
+    Shared by both matchers so a file resolves the same way whether it was parsed
+    after a download or found on disk.
+
+    Args:
+        session: Active async SQLAlchemy session.
+        show_id: Database ID of the parent show.
+        episode_group_map: The show's stored episode-group map, or None.
+        season: Season to look up, or None for an absolute number.
+        episode: Episode number.
+        declared: Season the folder or filename names; an absolute hit in another
+            season is rejected (see :func:`season_accepts`).
+        filename: File being matched, for the rejection report.
+        absolute: Number to try as an absolute one; defaults to *episode*.
+        try_absolute: False to look up the season and its episode groups only.
+        on_event: Optional async callback for progress/log reporting.
+
+    Returns:
+        ``(episode_row, season, episode_number)`` on a hit, else None. The numbers
+        are the remapped ones after an episode-group hit, else those passed in.
+    """
+    if season is not None:
+        season_hit = await resolve_with_season(session, show_id, episode_group_map, season, episode)
+        if season_hit is not None:
+            return season_hit
+
+    # The number may be a continuous absolute count (a show with every episode in
+    # Season 01, or an ambiguous compact code).
+    if not try_absolute:
+        return None
+    ep = await resolve_episode(session, show_id, None, episode if absolute is None else absolute)
+    if ep is not None and await _in_declared_season(ep, declared, filename, on_event):
+        return ep, season, episode
+    return None
+
+
 async def match_entry_to_episode(
     session: AsyncSession,
     llm: LLMService | None,
@@ -209,6 +259,7 @@ async def match_entry_to_episode(
     """
     season = entry.season
     episode = entry.episode
+    filename_season = entry.filename_season
     filename = basename_any(entry.raw_path)
 
     if episode is None:
@@ -217,7 +268,7 @@ async def match_entry_to_episode(
         # before the fallback so a title match that proposes no season still
         # reports the best season known so far.
         if season is None:
-            season = llm_season
+            season = filename_season = llm_season
         if llm_episode is None:
             # No number anywhere in the filename, and the LLM couldn't parse
             # one either — last resort: match by title against the show's
@@ -238,23 +289,20 @@ async def match_entry_to_episode(
     guessed = entry.absolute_candidate is not None and not entry.season_from_folder
     declared = None if guessed else season
 
-    absolute_guess = entry.absolute_candidate if entry.absolute_candidate is not None else episode
-
-    if season is not None:
-        season_hit = await resolve_with_season(session, show_id, episode_group_map, season, episode)
-        if season_hit is not None:
-            return season_hit
-        # Season 1 directory (or a season>1 miss the remap could not rescue): the
-        # episode number may still be a continuous absolute count (e.g. a show
-        # with all 148 episodes in Season 01), or the season/episode pair may
-        # itself be an ambiguous compact-code guess whose raw number is the
-        # correct absolute episode. Fall through to the absolute-number lookup
-        # before the LLM.
-
-    # No season info — this is an absolute episode number.
-    abs_ep = await resolve_episode(session, show_id, None, absolute_guess)
-    if abs_ep is not None and await _in_declared_season(abs_ep, declared, filename, on_event):
-        return abs_ep, season, episode
+    hit = await resolve_by_number(
+        session,
+        show_id,
+        episode_group_map,
+        season,
+        episode,
+        declared=declared,
+        filename=filename,
+        absolute=entry.absolute_candidate,
+        try_absolute=season is None or may_read_as_absolute(filename_season),
+        on_event=on_event,
+    )
+    if hit is not None:
+        return hit
 
     return await _llm_list_fallback(
         session,

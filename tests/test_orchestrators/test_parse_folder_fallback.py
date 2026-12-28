@@ -7,6 +7,8 @@ the file's own folder below the scan root is tried through the exact
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from jidou.models.downloaded_file import FileStatus
 from jidou.orchestrators.parse_orchestrator import ParseOrchestrator
 from jidou.services.filename_parser import FilenameParseResult
@@ -66,7 +68,7 @@ async def _run(
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=parsed)),
         patch(f"{_MOD}.find_show_by_name", find),
         patch(f"{_MOD}.find_show_by_exact_name", find),
-        patch(f"{_MOD}.resolve_episode", resolve),
+        patch("jidou.services.episode_file_matching.resolve_episode", resolve),
         patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=(None, None, None))),
         patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
@@ -252,3 +254,61 @@ async def test_the_folder_season_is_kept_on_the_file_when_the_episode_is_missing
     assert result.files_matched == 0
     assert file.show_id == 10
     assert file.parsed_season == 3
+
+
+# ---------------------------------------------------------------------------
+# The season folder also counts when the filename itself names the show
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("show_name", "parsed_season", "aliases", "expected"),
+    [
+        ("Show Name", None, None, 2),  # the folder
+        ("Show Name", 3, None, 3),  # the filename beats the folder
+        ("Show Name - Arc", None, {"arc": 4}, 4),  # a season name beats the folder
+        ("Show Name - Unmapped Arc", None, None, 2),  # the folder settles an unknown arc
+    ],
+)
+async def test_season_precedence_is_filename_then_season_name_then_folder(
+    show_name: str,
+    parsed_season: int | None,
+    aliases: dict[str, int] | None,
+    expected: int,
+) -> None:
+    file, show = _file(), _show()
+    show.season_aliases = aliases
+
+    _, _, resolve, _ = await _run(
+        file, _parsed(show_name=show_name, season=parsed_season, episode=5), {show_name: show}
+    )
+
+    assert resolve.await_args_list[0].args[2:] == (expected, 5)
+
+
+async def test_dry_run_reads_the_season_folder_too() -> None:
+    file = _file()
+
+    _, _, resolve, _ = await _run(
+        file,
+        _parsed(show_name="Show Name", season=None, episode=5),
+        {"Show Name": _show()},
+        dry_run=True,
+    )
+
+    assert resolve.await_args_list[0].args[2:] == (2, 5)
+    assert file.parsed_season != 2
+
+
+async def test_a_movie_ignores_the_season_folder() -> None:
+    file, show = _file(), _show()
+    show.media_type = "movie"
+
+    await _run(
+        file,
+        _parsed(show_name="Show Name", season=None, episode=None),
+        {"Show Name": show},
+        episode_exists=False,
+    )
+
+    assert file.parsed_season is None

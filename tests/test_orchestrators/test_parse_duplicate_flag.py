@@ -114,7 +114,10 @@ async def _run(session: MagicMock, events: list[tuple[str, str, dict[str, Any]]]
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=_parsed())),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=_show())),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=_episode())),
+        patch(
+            "jidou.services.episode_file_matching.resolve_episode",
+            AsyncMock(return_value=_episode()),
+        ),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
     ):
         await ParseOrchestrator(session, llm=None).run(on_event=_on_event)

@@ -24,8 +24,7 @@ from jidou.services.file_filters import (
     is_valid_media_file,
 )
 from jidou.services.path_transport import encode_path_bytes
-from jidou.services.season_folders import season_of_folder
-from jidou.services.specials import SPECIALS_SEASON
+from jidou.services.season_folders import season_of_folder, season_of_folders
 
 # Every explicit-marker pattern below (SxxE, NxN, Episode, Ep, "- N", "N - Title")
 # takes 1-4 episode digits: long-running shows have passed episode 1,000 (D20).
@@ -182,17 +181,12 @@ def _detect_season_from_segments(segments: Sequence[str]) -> int | None:
     features can never drift apart on how a season directory is detected.
 
     Args:
-        segments: Path segments to search, ordered outermost to innermost —
-            a specials folder wins wherever it is, else the first match wins
-            (an outer season folder takes priority over one nested inside it).
+        segments: Path segments to search, ordered outermost to innermost.
 
     Returns:
-        The season number, or None if no segment matches.
+        The season :func:`~jidou.services.season_folders.season_of_folders` reads.
     """
-    seasons = [s for seg in segments if (s := season_of_folder(seg)) is not None]
-    if SPECIALS_SEASON in seasons:
-        return SPECIALS_SEASON
-    return seasons[0] if seasons else None
+    return season_of_folders(segments)
 
 
 def path_comparison_key(path_str: str, depth: int = 2) -> str:
@@ -253,6 +247,8 @@ class ParsedPathEntry:
             (``shows_only`` import mode's ``directories_only`` parsing) rather
             than a real episode file — see :func:`_parse_directory_line`.
         season_from_folder: True when ``season`` was named by a season folder.
+        filename_season: Season the filename itself states; ``None`` when it states
+            none or only a compact code suggests one.
     """
 
     raw_path: str
@@ -264,6 +260,7 @@ class ParsedPathEntry:
     absolute_candidate: int | None = None
     is_directory: bool = False
     season_from_folder: bool = False
+    filename_season: int | None = None
 
 
 def _as_pure_path(line: str) -> PurePath:
@@ -637,6 +634,7 @@ def _build_entry(
         is_absolute=season is None and episode is not None,
         absolute_candidate=absolute_candidate,
         season_from_folder=dir_season is not None,
+        filename_season=fn_season if absolute_candidate is None else None,
     )
 
 
