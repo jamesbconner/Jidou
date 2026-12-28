@@ -395,3 +395,24 @@ async def test_llm_title_match_stays_in_the_parsed_season(found_season, accepted
 
     assert file1.episode_id == (hit.id if accepted else None)
     assert file1.parsed_season == 3
+
+
+async def test_a_filename_season_tmdb_does_not_list_is_remapped_before_giving_up():
+    """A cour-style S02E05 resolves through the episode group map, as in a dry run."""
+    file1 = _make_file(filename="Show.S02E05.mkv")
+    show = _make_show()
+    show.media_type = "tv"
+    show.episode_group_map = {"seasons": {}}
+    session, _ = _recording_parse_session([file1])
+    hit = _episode(season=1, number=17)
+
+    with (
+        patch(f"{_MOD}.parse_filename", AsyncMock(side_effect=[_parsed(season=2, episode=5)])),
+        patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
+        patch(f"{_MOD}.resolve_with_season", AsyncMock(return_value=(hit, 1, 17))),
+        patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
+        patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
+    ):
+        await ParseOrchestrator(session, llm=None).run()
+
+    assert (file1.episode_id, file1.status) == (hit.id, FileStatus.MATCHED)

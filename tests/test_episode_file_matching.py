@@ -666,3 +666,23 @@ async def test_a_season_guessed_from_a_compact_code_declares_nothing() -> None:
     ep = await _match_with_hits(_entry(2, 12, absolute_candidate=212), absolute=hit)
 
     assert ep is hit
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_hit_is_reported() -> None:
+    hit = _make_episode(id=9, show_id=1, season=1, episode=5)
+    events: list[str] = []
+
+    async def _event(_level: str, message: str, _ctx: object = None) -> None:
+        events.append(message)
+
+    module = "jidou.services.episode_file_matching"
+    with (
+        patch(f"{module}.resolve_episode", AsyncMock(return_value=None)),
+        patch(f"{module}.llm_match_episode", AsyncMock(return_value=(hit, 1, 5))),
+    ):
+        await match_entry_to_episode(
+            AsyncMock(), None, 1, "Show", _entry(3, 5, season_from_folder=True), on_event=_event
+        )
+
+    assert events == ["Ignored S01E05 for 'file.mkv': the file says season 3"]

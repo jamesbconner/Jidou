@@ -307,16 +307,21 @@ class ParseOrchestrator:
             episode: Parsed episode number, if any.
             llm_active: Whether an LLM is configured and available for this run.
             sink: Event sink forwarded to the LLM matcher.
-            remap_groups: Try the show's episode-group remap when the direct
-                ``(season, episode)`` lookup misses. Set for a season taken
-                from a season name, since TMDB may number that arc as a
-                continuation of an earlier season.
+            remap_groups: Set for a season taken from a season name: the
+                episode-group remap is tried even without a stored map, and a
+                title match must be in exactly that season.
 
         Returns:
             ``(episode_row, season, episode)``; the numbers are the remapped or
             LLM ones when either supplied them.
         """
-        if remap_groups and season is not None and episode is not None:
+        # A later season that the show's episode groups know under another number
+        # is remapped before anything else, as a dry run does.
+        if (
+            season is not None
+            and episode is not None
+            and (remap_groups or (season > 1 and show.episode_group_map))
+        ):
             hit = await resolve_with_season(
                 self.session, show.id, show.episode_group_map, season, episode
             )
@@ -357,6 +362,12 @@ class ParseOrchestrator:
                     llm_ep_num,
                     file.original_filename,
                     season,
+                )
+                await sink(
+                    "warn",
+                    f"Ignored S{ep.season_number:02d}E{ep.episode_number:02d} for "
+                    f"{file.original_filename!r}: the file says season {season}",
+                    {"file_id": file.id, "episode_id": ep.id},
                 )
                 ep = None
             if ep is not None:

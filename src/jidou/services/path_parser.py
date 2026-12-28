@@ -25,6 +25,7 @@ from jidou.services.file_filters import (
 )
 from jidou.services.path_transport import encode_path_bytes
 from jidou.services.season_folders import season_of_folder
+from jidou.services.specials import SPECIALS_SEASON
 
 # Every explicit-marker pattern below (SxxE, NxN, Episode, Ep, "- N", "N - Title")
 # takes 1-4 episode digits: long-running shows have passed episode 1,000 (D20).
@@ -175,20 +176,23 @@ _EPISODE_RULES: tuple[_EpisodeRule, ...] = (
 
 
 def _detect_season_from_segments(segments: Sequence[str]) -> int | None:
-    """Return the season from the first season folder among *segments*, or None.
+    """Return the season the season folders among *segments* name, or None.
 
     Shared by :func:`parse_line` and :func:`scan_show_directory` so the two
     features can never drift apart on how a season directory is detected.
 
     Args:
         segments: Path segments to search, ordered outermost to innermost —
-            the first match wins (an outer season folder takes priority over
-            any season folder nested inside it).
+            a specials folder wins wherever it is, else the first match wins
+            (an outer season folder takes priority over one nested inside it).
 
     Returns:
         The season number, or None if no segment matches.
     """
-    return next((s for seg in segments if (s := season_of_folder(seg)) is not None), None)
+    seasons = [s for seg in segments if (s := season_of_folder(seg)) is not None]
+    if SPECIALS_SEASON in seasons:
+        return SPECIALS_SEASON
+    return seasons[0] if seasons else None
 
 
 def path_comparison_key(path_str: str, depth: int = 2) -> str:
@@ -751,7 +755,8 @@ def _compact_guess(stem: str, dir_season: int | None) -> tuple[int, int, int] | 
 
     Quality tags and year-like tokens are skipped, as are tokens whose encoded
     season disagrees with ``dir_season`` (so ``924`` under ``Season 10`` stays
-    unmatched instead of yielding S10E24).
+    unmatched instead of yielding S10E24). Under Season 1, which holds
+    continuously numbered shows, such a token is read as an absolute number.
 
     Args:
         stem: Filename without extension.
@@ -760,6 +765,7 @@ def _compact_guess(stem: str, dir_season: int | None) -> tuple[int, int, int] | 
     Returns:
         The guess, or None when no token qualifies.
     """
+    absolute: tuple[int, int, int] | None = None
     for cm in _COMPACT_EP.finditer(stem):
         raw = cm.group(1)
         if raw in _COMPACT_QUALITY:
@@ -772,9 +778,11 @@ def _compact_guess(stem: str, dir_season: int | None) -> tuple[int, int, int] | 
         e_num = int(raw[-2:])
         if s_num >= 1 and e_num >= 1:
             if dir_season is not None and s_num != dir_season:
+                if dir_season == 1 and absolute is None:
+                    absolute = (1, n, n)
                 continue
             return s_num, e_num, n
-    return None
+    return absolute
 
 
 def _parse_episode(

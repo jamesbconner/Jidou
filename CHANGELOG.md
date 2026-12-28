@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 Hotfix: a season named by a folder or filename is no longer silently swapped for another.
 
 ### Fixed
-- A file in `Season 3` could be matched to a Season 1 episode by absolute number or by an LLM guess. It is now left unmatched. `Season 1` still accepts any season.
+- A Season 3 file could be matched to a Season 1 episode by absolute number or by an LLM guess. It is now left unmatched, and the log says why. The season comes from the folder or filename in **Scan Local Files** and path import, and from the filename in Parse. `Season 1` still accepts any season.
+- Linking a file now reuses an existing `S2` or `Specials` folder instead of creating another for the same season.
 - **Scan Local Files** and path import now read `S2`, `Specials` and `Season 00` folders as seasons.
 
 ### Added

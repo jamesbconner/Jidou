@@ -3,7 +3,17 @@
 import re
 from pathlib import Path
 
+from jidou.services.season_folders import season_of_folder
+
 _SEASON_DIR_RE = re.compile(r"^Season\s+(\d+)$")
+
+
+def _subfolders(show_dir: Path) -> list[str]:
+    """Return the sorted names of *show_dir*'s subfolders, or none if it cannot be read."""
+    try:
+        return sorted(p.name for p in show_dir.iterdir() if p.is_dir())
+    except OSError:
+        return []
 
 
 def season_dir_name(show_dir: Path, season: int) -> str:
@@ -40,10 +50,12 @@ def season_dir_name(show_dir: Path, season: int) -> str:
     if (show_dir / padded).is_dir():
         return padded
 
-    try:
-        entries = [p.name for p in show_dir.iterdir() if p.is_dir()]
-    except OSError:
-        entries = []
+    entries = _subfolders(show_dir)
+
+    # "S2" or "Specials" already holds this season: never start a second folder.
+    existing = next((name for name in entries if season_of_folder(name) == season), None)
+    if existing is not None:
+        return existing
 
     saw_unpadded = False
     saw_padded = False
