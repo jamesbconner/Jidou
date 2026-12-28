@@ -209,6 +209,39 @@ async def test_link_does_not_move_a_file_from_outside_the_show_folder(
     assert not (tmp_path / "show" / "Season 02").exists()
 
 
+async def test_link_does_not_move_a_file_behind_a_folder_link_that_leaves_the_show(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show, ep, _ = await _show(session, tmp_path / "show")
+    outside = _media(tmp_path, "elsewhere/Show S02E01.mkv")
+    (tmp_path / "show").mkdir()
+    try:
+        (tmp_path / "show" / "out").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    except OSError:
+        pytest.skip("this platform does not allow creating symlinks")
+    linker = EpisodeLinkOrchestrator(session, MediaBoundary((str(tmp_path),), ""))
+
+    await linker.link(
+        show, ep, encode_path_bytes(str(tmp_path / "show" / "out" / Path(outside).name))
+    )
+
+    assert Path(outside).exists()
+    assert not (tmp_path / "show" / "Season 02").exists()
+
+
+async def test_link_refuses_a_path_with_parent_segments(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show, ep, _ = await _show(session, tmp_path)
+    source = _media(tmp_path, "loose/Show S02E01.mkv")
+
+    with pytest.raises(HTTPException) as err:
+        await _link(session, show, ep, str(tmp_path / "loose" / ".." / "loose" / Path(source).name))
+
+    assert err.value.status_code == 422
+    assert Path(source).exists()
+
+
 async def test_link_never_overwrites_a_file_at_the_destination(
     session: AsyncSession, tmp_path: Path
 ) -> None:

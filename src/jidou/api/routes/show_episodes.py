@@ -593,7 +593,10 @@ async def link_episode_file(
     if not show.local_path:
         raise HTTPException(status_code=422, detail="Show has no local path configured")
     boundary = require_library_folder(show.local_path)
-    if not is_within_directory(decode_path_bytes(payload.path), show.local_path):
+    requested = decode_path_bytes(payload.path)
+    # ".." is refused because it means one file when symlinks are followed and
+    # another when the text is tidied, which later lookups do.
+    if ".." in Path(requested).parts or not is_within_directory(requested, show.local_path):
         raise HTTPException(status_code=422, detail="Path must be inside the show's local path")
 
     if ep.file_tracked:

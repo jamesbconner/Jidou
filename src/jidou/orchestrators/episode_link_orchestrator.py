@@ -17,6 +17,7 @@ from jidou.services.file_path_lookup import PathIndex
 from jidou.services.library_layout import final_path_for, unique_destination
 from jidou.services.log_safety import one_line
 from jidou.services.media_boundary import MediaBoundary
+from jidou.services.path_containment import is_within_directory
 from jidou.services.path_transport import (
     decode_path_bytes,
     decode_path_bytes_for_display,
@@ -118,7 +119,9 @@ class EpisodeLinkOrchestrator:
             return path
         root = os.path.abspath(show.local_path)
         full = os.path.abspath(decode_path_bytes(path))
-        if not full.startswith(os.path.join(root, "")):
+        # The text check keeps the path under the show folder; the resolved
+        # check stops a folder link on the way from leading out of it.
+        if not full.startswith(os.path.join(root, "")) or not is_within_directory(full, root):
             logger.warning(
                 "Not moving a file reached from outside the show folder (show id=%d)", show.id
             )
