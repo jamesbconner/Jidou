@@ -364,4 +364,18 @@ describe('Files page — retry auto-match', () => {
       expect(call?.[1]?.body).toBe('{}')
     })
   })
+
+  test('says why on the row when the retry fails', async () => {
+    const rows = [makeFile({ id: 1, status: 'unmatched', matched_by: 'manual' })]
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
+      String(input).includes('/files?')
+        ? mockResponse(rows, 1)
+        : mockResponse({ detail: 'File not found' }, 0, 404),
+    )
+    render(<Files />, { wrapper: makeWrapper() })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry auto-match' }))
+
+    expect(await screen.findByText('File not found')).toBeInTheDocument()
+  })
 })

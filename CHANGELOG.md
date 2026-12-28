@@ -12,7 +12,7 @@ Hotfix: links you clear or set by hand are no longer redone by automatic matchin
 
 ### Fixed
 - Parse could relink a file you had just cleared from an episode. Files you unlink or assign by hand are now skipped.
-- **Scan Local Files** no longer preselects an episode for a file you unlinked, so **Confirm All Matched** leaves it out.
+- **Scan Local Files** no longer preselects an episode for a file you unlinked or otherwise changed by hand and that has no episode, so **Confirm All Matched** leaves it out.
 
 ### Added
 - **Retry auto-match** on the Files page hands an unlinked file back to automatic matching.

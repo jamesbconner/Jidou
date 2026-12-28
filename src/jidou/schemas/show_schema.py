@@ -289,7 +289,7 @@ class ScannedFileMatch(BaseModel):
     )
     cleared_by_user: bool = Field(
         default=False,
-        description="The user unlinked this file, so it should not be confirmed in bulk",
+        description="Changed by hand and has no episode, so it should not be confirmed in bulk",
     )
     season: int | None = None
     episode_number: int | None = None

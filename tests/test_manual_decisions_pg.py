@@ -209,3 +209,34 @@ async def test_scan_says_which_files_the_user_cleared(
     (result,) = await scan_show_local_files(show.id, db_session=session, llm=None)
 
     assert result.cleared_by_user is cleared
+
+
+async def test_scan_lets_a_replacement_take_the_episode_of_a_cleared_file(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show, ep, _ = await _show(session, tmp_path)
+    season = tmp_path / "Season 02"
+    season.mkdir()
+    # The cleared file sorts first, so it is scanned before its replacement.
+    bad, good = season / "Example Show S02E01 [bad].mkv", season / "Example Show S02E01 [good].mkv"
+    bad.write_bytes(b"video")
+    good.write_bytes(b"video")
+    await _linked(
+        session,
+        show,
+        ep,
+        episode_id=None,
+        matched_by=MatchedBy.MANUAL,
+        status=FileStatus.UNMATCHED,
+        original_filename=bad.name,
+        remote_path=f"/remote/{bad.name}",
+        local_path=encode_path_bytes(str(bad)),
+    )
+    ep.file_tracked = False
+
+    results = await scan_show_local_files(show.id, db_session=session, llm=None)
+
+    assert [(r.filename, r.status) for r in results] == [
+        (bad.name, "matched"),
+        (good.name, "matched"),
+    ]

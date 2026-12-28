@@ -194,7 +194,7 @@ describe('ScanLocalFilesModal — files the user unlinked', () => {
       wrapper: makeWrapper(),
     })
 
-    expect(await screen.findByText(/you unlinked this file/)).toBeInTheDocument()
+    expect(await screen.findByText(/you changed this file by hand/)).toBeInTheDocument()
     expect(screen.getByRole('combobox')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Confirm All Matched (0)' })).toBeDisabled()
   })

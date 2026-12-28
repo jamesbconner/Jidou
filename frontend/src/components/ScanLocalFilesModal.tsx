@@ -66,7 +66,7 @@ function ScanRow({
             {row.season != null ? `S${pad2(row.season)}` : 'S?'}
             {row.episode_number != null ? `E${pad2(row.episode_number)}` : 'E?'}
             {row.file_id != null &&
-              (row.cleared_by_user ? ' · you unlinked this file' : ' · known file, not linked')}
+              (row.cleared_by_user ? ' · you changed this file by hand' : ' · known file, not linked')}
           </p>
         </div>
         <span className={`shrink-0 text-[11px] px-1.5 py-0.5 rounded font-medium ${badgeClass(outcome, row.status)}`}>

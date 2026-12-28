@@ -111,6 +111,9 @@ function ActionsCell({
           Retry auto-match
         </button>
       )}
+      {retry.error && (
+        <p className="text-xs text-red-500 dark:text-red-400 mt-0.5">{retry.error.message}</p>
+      )}
       {f.status === 'unmatched' && f.show_id == null && (
         <button
           onClick={() => onResolve(f)}
