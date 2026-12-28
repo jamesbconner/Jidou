@@ -10,8 +10,10 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jidou.config import settings
 from jidou.models.base import Base
 from jidou.models.show import Show
+from jidou.services.media_boundary import MediaBoundary
 
 
 async def one_or_404[T](session: AsyncSession, stmt: Select[tuple[T]], *, detail: str) -> T:
@@ -88,3 +90,25 @@ async def get_show_or_404(session: AsyncSession, show_id: int, *, for_update: bo
     return await get_or_404(
         session, Show, Show.id == show_id, detail="Show not found", for_update=for_update
     )
+
+
+def require_library_folder(local_path: str) -> MediaBoundary:
+    """Refuse to work in a show folder that is not inside a configured library.
+
+    Args:
+        local_path: The show's ``local_path``.
+
+    Returns:
+        The media boundary, for checks on paths below the folder.
+
+    Raises:
+        HTTPException: 422 if the folder is outside every library. The detail
+            deliberately doesn't echo the path.
+    """
+    boundary = MediaBoundary.from_settings(settings)
+    if not boundary.in_library(local_path):
+        raise HTTPException(
+            status_code=422,
+            detail="Show's local path is outside the configured library folders",
+        )
+    return boundary

@@ -14,6 +14,9 @@ from jidou.models.show import Show
 from jidou.orchestrators.show_creation_orchestrator import ShowSeed, get_or_create_show_from_tmdb
 from jidou.schemas.show_schema import ShowCreate
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 _ORCH = "jidou.orchestrators.show_creation_orchestrator"
 
 # Every ShowCreate field populated with a non-default value.

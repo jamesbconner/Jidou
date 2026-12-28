@@ -269,7 +269,10 @@ export default function ShowDetail() {
         localPath={show.local_path}
         mediaPaths={config?.media_paths}
         saved={updatePaths.isSuccess}
-        onEdit={() => setModal({ kind: 'path' })}
+        onEdit={() => {
+          updatePaths.reset()
+          setModal({ kind: 'path' })
+        }}
       />
 
       {isMovie ? (
@@ -317,6 +320,7 @@ export default function ShowDetail() {
         }}
         onSavePath={handleSavePath}
         isSavingPath={updatePaths.isPending}
+        savePathError={updatePaths.error?.message ?? null}
         onSaveContentType={handleSaveContentType}
         onResetContentType={patchShow.reset}
         isSavingContentType={patchShow.isPending}

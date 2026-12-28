@@ -89,3 +89,11 @@ describe('api client success paths', () => {
     await expect(api.delete('/x')).resolves.toBeUndefined()
   })
 })
+
+describe('api client validation errors', () => {
+  it('turns a list detail into its messages', async () => {
+    stubFetch(jsonRes(422, { detail: [{ msg: 'Value error, bad path' }, { msg: 'bad name' }] }))
+    const err = await api.get('/x').catch((e: unknown) => e)
+    expect(err).toMatchObject({ status: 422, message: 'bad path; bad name' })
+  })
+})

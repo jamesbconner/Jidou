@@ -16,6 +16,7 @@ from jidou.schemas._base import (
 )
 from jidou.schemas.episode_schema import EpisodeList
 from jidou.schemas.file_schema import EpisodeBrief
+from jidou.schemas.library_path import FolderName, LibraryPath
 
 
 class ShowCreate(RequestModel):
@@ -72,12 +73,12 @@ class ShowCreate(RequestModel):
     runtime: int | None = Field(default=None, description="Episode or movie runtime in minutes")
     tagline: str | None = None
     content_type: ContentType | None = Field(default=None, description="Routing category")
-    sys_name: str | None = Field(
+    sys_name: FolderName | None = Field(
         default=None,
         max_length=500,
         description="Windows-safe directory name; auto-derived from title if omitted",
     )
-    local_path: str | None = Field(
+    local_path: LibraryPath | None = Field(
         default=None,
         description="Absolute path to the show's root directory on the local filesystem",
     )
@@ -159,7 +160,7 @@ class EpisodeGroupApplyResponse(BaseModel):
 class ShowPaths(RequestModel):
     """Payload for updating a show's local filesystem path."""
 
-    local_path: str | None = None
+    local_path: LibraryPath | None = None
 
 
 class ShowAliasesUpdate(RequestModel):

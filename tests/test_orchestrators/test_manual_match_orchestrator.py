@@ -10,6 +10,9 @@ from jidou.orchestrators.manual_match_orchestrator import ManualMatchOrchestrato
 from jidou.schemas.file_schema import FileMatchRequest
 from jidou.services.tmdb import TMDBService
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

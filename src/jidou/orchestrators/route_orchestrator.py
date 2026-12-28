@@ -18,6 +18,7 @@ from jidou.orchestrators._events import EventSink
 from jidou.services.callbacks import OnEvent, OnProgress
 from jidou.services.episode_lookup import resolve_episode
 from jidou.services.episode_tracking import dismiss_orphans_for_file, mark_episode_tracked
+from jidou.services.media_boundary import MediaBoundary
 from jidou.services.path_transport import decode_path_bytes
 
 logger = logging.getLogger(__name__)
@@ -145,11 +146,16 @@ def _unique_destination(dest: Path, current_local_path: str | None) -> Path:
     Returns:
         *dest* itself, or the first free suffixed sibling of it.
     """
-    if not dest.exists() or str(current_local_path) == str(dest):
+
+    def _occupied(path: Path) -> bool:
+        # exists() is False for a dangling link, which a copy would follow.
+        return path.exists() or path.is_symlink() or path.is_junction()
+
+    if not _occupied(dest) or str(current_local_path) == str(dest):
         return dest
     counter = 1
     candidate = dest
-    while candidate.exists():
+    while _occupied(candidate):
         candidate = dest.parent / f"{dest.stem}.{counter}{dest.suffix}"
         counter += 1
     return candidate
@@ -163,10 +169,12 @@ class RouteOrchestrator:
 
     Args:
         session: Active async SQLAlchemy session.
+        boundary: The folders files may be moved from and to.
     """
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, boundary: MediaBoundary) -> None:
         self.session = session
+        self.boundary = boundary
 
     async def _update_episode_tracking(self, file: DownloadedFile, show_id: int) -> None:
         """Set the routed file's episode as tracked.
@@ -248,35 +256,40 @@ class RouteOrchestrator:
         file.error_message = None
         await self._update_episode_tracking(file, show_id)
 
-    async def _skip_without_local_path(
-        self, file: DownloadedFile, show: Show, *, dry_run: bool, sink: EventSink
+    async def _skip(
+        self,
+        file: DownloadedFile,
+        show: Show,
+        reason: str,
+        *,
+        dry_run: bool,
+        sink: EventSink,
+        detail: str | None = None,
     ) -> RouteOutcome:
-        """Handle a file whose show has no ``local_path`` configured.
+        """Refuse to route a file.
 
         Args:
             file: The file that cannot be routed.
             show: Its show.
+            reason: Why, stored as the file's error message.
             dry_run: When True nothing is written or committed.
             sink: Event sink for the skip warning.
+            detail: Wording for the warning event; defaults to *reason* with the show.
 
         Returns:
             ``FAILED`` after committing ``ERROR`` in a real run, otherwise
             ``SKIPPED_NO_COMMIT``.
         """
-        logger.warning(
-            "Show id=%d has no local_path; cannot route file id=%d",
-            show.id,
-            file.id,
-        )
+        logger.warning("Cannot route file id=%d (show id=%d): %s", file.id, show.id, reason)
         await sink(
             "warn",
-            f"Skipped {file.original_filename!r}: show {show.title!r} has no local path configured",
+            f"Skipped {file.original_filename!r}: " + (detail or f"show {show.title!r}: {reason}"),
             {"file_id": file.id, "show_id": show.id},
         )
         if dry_run:
             return RouteOutcome.SKIPPED_NO_COMMIT
         file.status = FileStatus.ERROR
-        file.error_message = "Show has no local_path configured"
+        file.error_message = reason
         await self.session.flush()
         await self.session.commit()
         return RouteOutcome.FAILED
@@ -456,6 +469,22 @@ class RouteOrchestrator:
         # (_complete_prior_move) on the next run.
         await self._mark_routed(file, dest, show.id)
 
+    def _boundary_violation(self, source: str | None, dest: Path) -> str | None:
+        """Explain why moving *source* to *dest* is not permitted, if it isn't.
+
+        Args:
+            source: The file's stored ``local_path``, possibly still encoded.
+            dest: The computed destination.
+
+        Returns:
+            The reason, or None when both ends are permitted.
+        """
+        if source is not None and not self.boundary.in_media(decode_path_bytes(source)):
+            return "Source file is outside the configured media folders"
+        if not self.boundary.in_library(str(dest)):
+            return "Destination is outside the configured library folders"
+        return None
+
     async def _route_one(
         self, file: DownloadedFile, show: Show, *, dry_run: bool, sink: EventSink
     ) -> RouteOutcome:
@@ -471,7 +500,22 @@ class RouteOrchestrator:
             How the file ended; a dry-run plan counts as ``ROUTED``.
         """
         if show.local_path is None:
-            return await self._skip_without_local_path(file, show, dry_run=dry_run, sink=sink)
+            return await self._skip(
+                file,
+                show,
+                "Show has no local_path configured",
+                dry_run=dry_run,
+                sink=sink,
+                detail=f"show {show.title!r} has no local path configured",
+            )
+        if not self.boundary.in_library(show.local_path):
+            return await self._skip(
+                file,
+                show,
+                "Show's local path is outside the configured library folders",
+                dry_run=dry_run,
+                sink=sink,
+            )
 
         is_movie = (show.content_type or show.media_type) == "movie"
         effective_season = await self._effective_season(file, is_movie=is_movie)
@@ -481,6 +525,12 @@ class RouteOrchestrator:
             file.original_filename,
             is_movie=is_movie,
         )
+
+        # A link below the show folder, or a stored source path, can still lead
+        # outside, so both ends of the move are checked.
+        violation = self._boundary_violation(file.local_path, dest)
+        if violation:
+            return await self._skip(file, show, violation, dry_run=dry_run, sink=sink)
 
         if dry_run:
             logger.info(

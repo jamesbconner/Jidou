@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.api.dependencies import get_llm_service
 from jidou.api.file_read_query import reload_file_read
-from jidou.api.lookups import get_show_or_404
+from jidou.api.lookups import get_show_or_404, require_library_folder
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
 from jidou.schemas.file_schema import EpisodeBrief, FileRead
@@ -99,7 +99,10 @@ async def scan_show_local_files(
 
     # Filesystem I/O is synchronous — run it off the event loop so a large or
     # slow-mounted show directory doesn't stall every other concurrent request.
-    entries = await asyncio.to_thread(scan_show_directory, show.local_path)
+    boundary = require_library_folder(show.local_path)
+    entries = await asyncio.to_thread(
+        scan_show_directory, show.local_path, is_allowed=boundary.in_library_path
+    )
 
     existing_paths_stmt = select(DownloadedFile.local_path).where(DownloadedFile.show_id == show_id)
     existing_keys = {
@@ -212,7 +215,13 @@ async def scan_show_local_movie_file(
     # recursive=False: local_path is typically the shared movies root, not a
     # directory exclusive to this movie, so descending into subdirectories
     # would surface other movies' (and their own subfolders') files too.
-    entries = await asyncio.to_thread(scan_show_directory, show.local_path, recursive=False)
+    boundary = require_library_folder(show.local_path)
+    entries = await asyncio.to_thread(
+        scan_show_directory,
+        show.local_path,
+        recursive=False,
+        is_allowed=boundary.in_library_path,
+    )
 
     # Every file already linked to ANY show (not just this one) is excluded —
     # local_path is commonly shared across every movie, so scoping this check
@@ -316,6 +325,7 @@ async def link_movie_file(
     # before touching the filesystem or the DB, so this endpoint can't be
     # used to probe or register files elsewhere on the host. The detail
     # deliberately doesn't echo the path.
+    require_library_folder(show.local_path)
     if not is_within_directory(decode_path_bytes(payload.path), show.local_path):
         raise HTTPException(
             status_code=422,

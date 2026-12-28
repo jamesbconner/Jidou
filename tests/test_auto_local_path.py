@@ -219,7 +219,10 @@ async def _create(payload: ShowCreate) -> Any:
             ShowCreate(tmdb_id=4, title="X", sys_name="Mine", content_type="anime"),
             _under("/cfg/anime", "Mine"),
         ),
-        (ShowCreate(tmdb_id=5, title="Y", local_path="/explicit"), "/explicit"),
+        (
+            ShowCreate(tmdb_id=5, title="Y", local_path="/data/media/tv/explicit"),
+            "/data/media/tv/explicit",
+        ),
     ],
 )
 async def test_show_creation_uses_configured_roots(payload: ShowCreate, expected: str) -> None:

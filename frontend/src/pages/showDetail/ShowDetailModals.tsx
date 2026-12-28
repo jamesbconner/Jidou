@@ -23,6 +23,7 @@ interface ShowDetailModalsProps {
   onConfirmDelete: () => void
   onSavePath: (path: string | null) => void
   isSavingPath: boolean
+  savePathError: string | null
   onSaveContentType: (value: ContentType | null) => Promise<void>
   onResetContentType: () => void
   isSavingContentType: boolean
@@ -45,6 +46,7 @@ export function ShowDetailModals({
   onConfirmDelete,
   onSavePath,
   isSavingPath,
+  savePathError,
   onSaveContentType,
   onResetContentType,
   isSavingContentType,
@@ -72,6 +74,7 @@ export function ShowDetailModals({
           onSave={onSavePath}
           onClose={onClose}
           isPending={isSavingPath}
+          error={savePathError}
         />
       )
     case 'rematch':

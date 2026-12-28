@@ -184,7 +184,7 @@ Replaces every `Episode` row for the show with the chosen grouping's episodes. P
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/files` | List files with optional filters |
-| POST | `/api/files/verify-paths` | Check which of up to 500 candidate container-side paths still exist on disk (pure filesystem check, no DB access) — used by pickers to filter out stale candidates without waiting for a rescan |
+| POST | `/api/files/verify-paths` | Check which of up to 500 candidate container-side paths still exist on disk (pure filesystem check, no DB access) — used by pickers to filter out stale candidates without waiting for a rescan. Paths outside the library and staging folders are reported as absent |
 | GET | `/api/files/unmatched` | List `unmatched` files awaiting manual review |
 | GET | `/api/files/{id}` | Get a single file record |
 | GET | `/api/files/{id}/tmdb-suggestions` | TMDB search results seeded from the file's `parsed_show_name`, for the Resolve modal |

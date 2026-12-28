@@ -8,6 +8,9 @@ from jidou.models.downloaded_file import FileStatus
 from jidou.services.file_reconciliation import reconcile_local_file_existence
 from jidou.services.path_transport import encode_path_bytes
 
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+
 
 def _make_row(
     *, local_path: str | None, status: FileStatus, episode_id: int | None = None

@@ -21,12 +21,17 @@ from jidou.orchestrators.rss_import_orchestrator import RssImportOrchestrator
 from jidou.orchestrators.rss_publish_orchestrator import RssPublishOrchestrator
 from jidou.orchestrators.scan_orchestrator import ScanOrchestrator
 from jidou.orchestrators.sync_orchestrator import SyncOrchestrator
+from jidou.services.media_boundary import MediaBoundary
 from tests import test_rss_publish_orchestrator as rss_publish_tests
 from tests.test_orchestrators import test_download_orchestrator as download_tests
 from tests.test_orchestrators import test_match_orchestrator as match_tests
 from tests.test_orchestrators import test_route_orchestrator as route_tests
 from tests.test_orchestrators import test_scan_orchestrator as scan_tests
 from tests.test_orchestrators import test_sync_orchestrator as sync_tests
+
+# Folders here are temporary or made up; confinement has its own tests.
+pytestmark = pytest.mark.usefixtures("any_media_folder")
+_BOUNDARY = MediaBoundary(library_roots=(), staging_root="")
 
 
 def _failing_on_event() -> AsyncMock:
@@ -41,7 +46,7 @@ async def test_route_event_failure_is_swallowed() -> None:
         file = route_tests._make_file()
         show = route_tests._make_show(local_path=None)
         session = route_tests._make_session([(file, show)])
-        return await RouteOrchestrator(session).run(on_event=on_event)
+        return await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 
     baseline = await _run(AsyncMock())
     on_event = _failing_on_event()

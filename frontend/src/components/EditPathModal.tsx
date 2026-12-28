@@ -10,11 +10,13 @@ export function EditPathModal({
   onSave,
   onClose,
   isPending,
+  error,
 }: {
   current: string | null
   onSave: (path: string | null) => void
   onClose: () => void
   isPending: boolean
+  error?: string | null
 }) {
   const { data: config } = useConfig()
 
@@ -82,6 +84,12 @@ export function EditPathModal({
               <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">{hostPreview}</p>
             )}
           </div>
+
+          {error && (
+            <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+              {error}
+            </p>
+          )}
 
           <div className="flex gap-2 justify-end">
             <Button type="button" onClick={onClose} disabled={isPending} variant="secondary" tone="light" size="md">
