@@ -196,7 +196,7 @@ _CASES = [
         "POST",
         "/api/shows/{show_id}/episodes/{episode_id}/link-file",
         f"/api/shows/{_SHOW_ID}/episodes/{_EPISODE_ID}/link-file",
-        lambda f: [[_show()], [_episode(tracked=False)], [f]],
+        lambda f: [[_show()], [_episode(tracked=False)], [], [f]],
         body=lambda tmp: {"path": str(tmp / "episode.mkv")},
     ),
     _Case(
@@ -289,7 +289,10 @@ def test_file_read_routes_include_show_and_episode(case: _Case, tmp_path: Path) 
                 "jidou.api.routes.files.ManualMatchOrchestrator.match",
                 AsyncMock(return_value=file),
             ),
-            patch("jidou.api.routes.show_episodes.create_synthetic_import_file", AsyncMock()),
+            patch(
+                "jidou.orchestrators.episode_link_orchestrator.create_synthetic_import_file",
+                AsyncMock(),
+            ),
             patch("jidou.api.routes.show_local_files.create_synthetic_import_file", AsyncMock()),
         ):
             response = TestClient(app).request(case.method, case.url, json=case.body(tmp_path))

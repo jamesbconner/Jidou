@@ -98,7 +98,7 @@ Adult-flagged shows/episodes are excluded from all three carousels unless the `s
 | POST | `/api/shows/{id}/episode-groups/{group_id}/apply` | Switch the show's episode catalog to a specific TMDB episode grouping (destructive; orphans previously tracked episodes that don't exist in the new grouping) |
 | GET | `/api/shows/{id}/episodes` | List episodes for a show |
 | POST | `/api/shows/{show_id}/scan-local-files` | Read-only: scan the show's own local directory and propose episode matches for files found there. 422 if the show folder is outside the media libraries |
-| POST | `/api/shows/{show_id}/episodes/{episode_id}/link-file` | Manually link an on-disk file path to an episode; `replace=true` unlinks whatever currently tracks it first instead of 422ing. 422 unless the path is inside the show folder and that folder is inside a media library |
+| POST | `/api/shows/{show_id}/episodes/{episode_id}/link-file` | Manually link an on-disk file path to an episode, moving the file into its season folder; `replace=true` unlinks whatever currently tracks it first instead of 422ing. 422 unless the path is inside the show folder and that folder is inside a media library |
 | POST | `/api/shows/{show_id}/scan-local-movie-file` | Movie counterpart to `scan-local-files`: non-recursive, no episode to resolve against — every file not already linked to *any* show is `matched`. Same 422 for a show folder outside the media libraries |
 | POST | `/api/shows/{show_id}/link-movie-file` | Manually link an on-disk file path to a movie; `replace=true` unlinks the movie's existing file first instead of 422ing. Same path rules as `link-file` |
 | POST | `/api/shows/{show_id}/episodes/{episode_id}/begin-rematch` | Prepare a tracked episode's backing file for re-matching (download-backed episodes only) |
@@ -121,15 +121,17 @@ Adult-flagged shows/episodes are excluded from all three carousels unless the `s
 ```
 `path` may be percent-encoded (see [non-UTF-8 filenames](matching-pipeline.md#filenames-and-directory-names-with-non-utf-8-bytes)) if it came verbatim from a `scan-local-files` response. `replace` defaults to `false`; set `true` to unlink whatever currently tracks the episode (download-backed or import-tracked) before linking *path* in its place, instead of getting a 422.
 
+The file is moved into the episode's `Season NN` folder under the show folder before it is linked, never over an existing file (a `.1`, `.2` suffix is added). If the original cannot be deleted, the link is still made and a warning is logged; a later scan then lists the leftover as a `conflict`. A file that already backs another episode (a double episode) is not moved, nor is a symlink. 422 if the file belongs to another show, is still being processed, or cannot be moved.
+
 **`POST /shows/{show_id}/scan-local-files` response — one entry per file found:**
 ```json
 {
-  "path": "...", "filename": "...", "season": 1, "episode_number": 3,
+  "path": "...", "filename": "...", "file_id": null, "season": 1, "episode_number": 3,
   "episode": { "id": 117, "episode_number": 3, "name": "..." },
   "status": "matched"
 }
 ```
-`status` is `matched` (untracked episode, ready to confirm via `link-file`), `unmatched` (no episode resolved), or `conflict` (the proposed episode is already tracked by a different file or claimed by an earlier row in this scan — confirm via `link-file` with `replace=true`, or pick a different episode).
+`status` is `matched` (untracked episode, ready to confirm via `link-file`), `unmatched` (no episode resolved), or `conflict` (the proposed episode is already tracked or linked by a different file, or claimed by an earlier row in this scan — confirm via `link-file` with `replace=true`, or pick a different episode). `file_id` is set when Jidou already has a record for the file that links no episode; linking it reuses that record. Files whose record links an episode, is ignored, or is still being processed are not listed.
 
 **`POST /shows/{show_id}/scan-local-movie-file` query parameters:**
 
