@@ -370,3 +370,28 @@ async def test_season_zero_miss_refreshes_then_matches_for_opted_in_show():
     assert file1.status == FileStatus.MATCHED
     assert file1.episode_id == 77
     assert file1.parsed_season == 0
+
+
+@pytest.mark.parametrize(("found_season", "accepted"), [(1, False), (3, True)])
+async def test_llm_title_match_stays_in_the_parsed_season(found_season, accepted):
+    """A title guess from another season must not replace the season the file names."""
+    file1 = _make_file(filename="Show.S03E01.mkv")
+    show = _make_show()
+    show.media_type = "tv"
+    session, _ = _recording_parse_session([file1])
+    hit = _episode(season=found_season, number=1)
+
+    with (
+        patch(f"{_MOD}.parse_filename", AsyncMock(side_effect=[_parsed(season=3, episode=1)])),
+        patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
+        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=None)),
+        patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=(hit, found_season, 1))),
+        patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
+        patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
+    ):
+        llm = MagicMock()
+        llm.is_available.return_value = True
+        await ParseOrchestrator(session, llm=llm).run()
+
+    assert file1.episode_id == (hit.id if accepted else None)
+    assert file1.parsed_season == 3

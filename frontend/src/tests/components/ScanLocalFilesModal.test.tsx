@@ -182,6 +182,21 @@ describe('ScanLocalFilesModal — replace flow', () => {
   })
 })
 
+describe('ScanLocalFilesModal — why a file was not matched', () => {
+  test('shows the reason under the file', async () => {
+    const rows = [scannedFile({ note: 'Specials are not synced for this show' })]
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
+      mockResponse(String(input).includes('/scan-local-files') ? rows : []),
+    )
+
+    render(createElement(ScanLocalFilesModal, { showId: 1, onClose: vi.fn() }), {
+      wrapper: makeWrapper(),
+    })
+
+    expect(await screen.findByText('Specials are not synced for this show')).toBeInTheDocument()
+  })
+})
+
 describe('ScanLocalFilesModal — files the user unlinked', () => {
   test('are listed but not preselected for Confirm All', async () => {
     const ep = episode({ id: 10 })

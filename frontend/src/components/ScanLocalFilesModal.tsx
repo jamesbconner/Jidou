@@ -68,6 +68,7 @@ function ScanRow({
             {row.file_id != null &&
               (row.cleared_by_user ? ' · you changed this file by hand' : ' · known file, not linked')}
           </p>
+          {row.note && <p className="text-[11px] text-amber-400">{row.note}</p>}
         </div>
         <span className={`shrink-0 text-[11px] px-1.5 py-0.5 rounded font-medium ${badgeClass(outcome, row.status)}`}>
           {label}

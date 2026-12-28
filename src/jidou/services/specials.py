@@ -25,3 +25,18 @@ def wants_specials(show: Show) -> bool:
     if show.sync_specials:
         return True
     return SPECIALS_SEASON in (show.season_aliases or {}).values()
+
+
+def specials_disabled_note(show: Show, season: int | None) -> str | None:
+    """Explain a missing specials episode on a show that does not sync them.
+
+    Args:
+        show: The show the file was matched against.
+        season: Season the file was looked up in.
+
+    Returns:
+        What the user can do, or ``None`` when specials are not the problem.
+    """
+    if season != SPECIALS_SEASON or wants_specials(show):
+        return None
+    return "Specials are not synced for this show; enable Specials, then try again"

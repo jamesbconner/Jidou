@@ -3913,6 +3913,18 @@
             "title": "Filename",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no episode was found, when the user can do something about it",
+            "title": "Note"
+          },
           "path": {
             "title": "Path",
             "type": "string"

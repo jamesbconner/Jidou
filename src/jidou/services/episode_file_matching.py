@@ -16,6 +16,7 @@ from jidou.services.episode_match_llm import llm_match_episode, llm_parse_episod
 from jidou.services.llm_service import LLMService
 from jidou.services.path_parser import ParsedPathEntry
 from jidou.services.path_transport import basename_any
+from jidou.services.season_folders import season_accepts
 
 
 async def _llm_list_fallback(
@@ -27,6 +28,7 @@ async def _llm_list_fallback(
     *,
     default_season: int | None,
     default_episode: int | None,
+    declared_season: int | None = None,
     on_event: OnEvent | None,
 ) -> tuple[Episode | None, int | None, int | None]:
     """Run the LLM episode-list match and fill gaps in its answer with defaults.
@@ -43,6 +45,8 @@ async def _llm_list_fallback(
         filename: Basename (or path) of the file being matched.
         default_season: Season reported when the LLM proposes none.
         default_episode: Episode number reported when the LLM proposes none.
+        declared_season: Season the folder or filename names; a proposal from
+            another season is discarded and the defaults are reported.
         on_event: Optional async callback for progress/log reporting.
 
     Returns:
@@ -51,6 +55,8 @@ async def _llm_list_fallback(
     ep, llm_season, llm_episode = await llm_match_episode(
         session, llm, show_id, show_title, filename, on_event=on_event
     )
+    if ep is not None and not season_accepts(declared_season, ep.season_number):
+        return None, default_season, default_episode
     return (
         ep,
         llm_season if llm_season is not None else default_season,
@@ -140,6 +146,11 @@ async def match_entry_to_episode(
        during sync — see :mod:`~jidou.services.episode_group_mapping`).
     5. LLM episode-list match — filename + full episode list sent to the LLM.
 
+    A hit from step 4 or 5 is kept only if
+    :func:`~jidou.services.season_folders.season_accepts` allows its season,
+    so a season named by the folder or filename is never silently crossed. A
+    season guessed from a compact code outside any season folder names nothing.
+
     Steps 3-4 are only reachable past step 2's miss; step 4 is also tried
     directly when the entry carries no season at all, using
     ``entry.absolute_candidate`` when set (the raw joined number from an
@@ -189,9 +200,13 @@ async def match_entry_to_episode(
                 filename,
                 default_season=season,
                 default_episode=None,
+                declared_season=season,
                 on_event=on_event,
             )
         episode = llm_episode
+
+    guessed = entry.absolute_candidate is not None and not entry.season_from_folder
+    declared = None if guessed else season
 
     absolute_guess = entry.absolute_candidate if entry.absolute_candidate is not None else episode
 
@@ -208,7 +223,7 @@ async def match_entry_to_episode(
 
     # No season info — this is an absolute episode number.
     abs_ep = await resolve_episode(session, show_id, None, absolute_guess)
-    if abs_ep is not None:
+    if abs_ep is not None and season_accepts(declared, abs_ep.season_number):
         return abs_ep, season, episode
 
     return await _llm_list_fallback(
@@ -219,5 +234,6 @@ async def match_entry_to_episode(
         filename,
         default_season=season,
         default_episode=episode,
+        declared_season=declared,
         on_event=on_event,
     )

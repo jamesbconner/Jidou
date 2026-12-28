@@ -27,6 +27,7 @@ from jidou.services.llm_service import LLMService
 from jidou.services.path_containment import is_within_directory
 from jidou.services.path_parser import path_comparison_key, scan_show_directory
 from jidou.services.path_transport import decode_path_bytes, decode_path_bytes_for_display
+from jidou.services.specials import specials_disabled_note
 from jidou.services.synthetic_file import create_synthetic_import_file, synthetic_remote_path
 
 logger = logging.getLogger(__name__)
@@ -155,6 +156,7 @@ async def scan_show_local_files(
                 episode_number=episode_number,
                 episode=EpisodeBrief.model_validate(ep) if ep is not None else None,
                 status=status,
+                note=specials_disabled_note(show, season) if ep is None else None,
             )
         )
 

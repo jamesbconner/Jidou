@@ -24,9 +24,7 @@ from jidou.services.file_filters import (
     is_valid_media_file,
 )
 from jidou.services.path_transport import encode_path_bytes
-
-# Matches directory names like "Season 1", "Season 01" (case-insensitive).
-_SEASON_DIR = re.compile(r"^[Ss]eason\s+(\d{1,2})$")
+from jidou.services.season_folders import season_of_folder
 
 # Every explicit-marker pattern below (SxxE, NxN, Episode, Ep, "- N", "N - Title")
 # takes 1-4 episode digits: long-running shows have passed episode 1,000 (D20).
@@ -177,24 +175,20 @@ _EPISODE_RULES: tuple[_EpisodeRule, ...] = (
 
 
 def _detect_season_from_segments(segments: Sequence[str]) -> int | None:
-    """Return the season number from the first ``Season N`` segment, or None.
+    """Return the season from the first season folder among *segments*, or None.
 
     Shared by :func:`parse_line` and :func:`scan_show_directory` so the two
     features can never drift apart on how a season directory is detected.
 
     Args:
         segments: Path segments to search, ordered outermost to innermost —
-            the first match wins (an outer ``Season N`` folder takes priority
-            over any ``Season N`` folder nested inside it).
+            the first match wins (an outer season folder takes priority over
+            any season folder nested inside it).
 
     Returns:
         The season number, or None if no segment matches.
     """
-    for seg in segments:
-        season_match = _SEASON_DIR.match(seg)
-        if season_match:
-            return int(season_match.group(1))
-    return None
+    return next((s for seg in segments if (s := season_of_folder(seg)) is not None), None)
 
 
 def path_comparison_key(path_str: str, depth: int = 2) -> str:
@@ -254,6 +248,7 @@ class ParsedPathEntry:
         is_directory: True when this entry came from a directory-only line
             (``shows_only`` import mode's ``directories_only`` parsing) rather
             than a real episode file — see :func:`_parse_directory_line`.
+        season_from_folder: True when ``season`` was named by a season folder.
     """
 
     raw_path: str
@@ -264,6 +259,7 @@ class ParsedPathEntry:
     is_absolute: bool
     absolute_candidate: int | None = None
     is_directory: bool = False
+    season_from_folder: bool = False
 
 
 def _as_pure_path(line: str) -> PurePath:
@@ -419,14 +415,11 @@ def parse_line(
     else:
         # Fallback: infer the show directory from the file's immediate
         # parent (or grandparent, if the parent looks like "Season N").
-        second_to_last = parts[-2]
-        season_match = _SEASON_DIR.match(second_to_last)
-        if season_match:
-            dir_season = int(season_match.group(1))
+        dir_season = season_of_folder(parts[-2])
+        if dir_season is not None:
             show_dir = parts[-3]
             show_root = str(path.parent.parent)
         else:
-            dir_season = None
             show_dir = parts[-2]
             show_root = str(path.parent)
 
@@ -639,6 +632,7 @@ def _build_entry(
         episode=episode,
         is_absolute=season is None and episode is not None,
         absolute_candidate=absolute_candidate,
+        season_from_folder=dir_season is not None,
     )
 
 

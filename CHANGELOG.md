@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.6] — 2026-12-28
+
+Hotfix: a season named by a folder or filename is no longer silently swapped for another.
+
+### Fixed
+- A file in `Season 3` could be matched to a Season 1 episode by absolute number or by an LLM guess. It is now left unmatched. `Season 1` still accepts any season.
+- **Scan Local Files** and path import now read `S2`, `Specials` and `Season 00` folders as seasons.
+
+### Added
+- `scan-local-files` entries include `note`, shown in the dialog when specials are not synced for the show.
+
 ## [0.5.5] — 2026-12-28
 
 Hotfix: links you clear or set by hand are no longer redone by automatic matching.

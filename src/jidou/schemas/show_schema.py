@@ -303,6 +303,10 @@ class ScannedFileMatch(BaseModel):
             "'conflict': the proposed episode is already tracked by a different file."
         )
     )
+    note: str | None = Field(
+        default=None,
+        description="Why no episode was found, when the user can do something about it",
+    )
 
 
 class RematchRequest(RequestModel):

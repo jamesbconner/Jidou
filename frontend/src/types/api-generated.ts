@@ -5072,6 +5072,11 @@ export interface components {
              * @enum {string}
              */
             status: "matched" | "unmatched" | "conflict";
+            /**
+             * Note
+             * @description Why no episode was found, when the user can do something about it
+             */
+            note?: string | null;
         };
         /**
          * ScheduleIssues

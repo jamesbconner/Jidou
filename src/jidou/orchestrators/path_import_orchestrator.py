@@ -46,6 +46,7 @@ from jidou.services.path_parser import ParsedPathEntry, group_by_show
 from jidou.services.path_resolution import auto_local_path_for
 from jidou.services.path_transport import basename_any
 from jidou.services.show_lookup import find_show_by_name, find_show_by_tmdb_id
+from jidou.services.specials import specials_disabled_note
 from jidou.services.synthetic_file import create_synthetic_import_file
 from jidou.services.tmdb import TMDBService
 from jidou.services.tmdb_mapping import build_show_fields, fetch_show_metadata, stamp_refreshed
@@ -830,9 +831,10 @@ class PathImportOrchestrator:
         # fallback was even attempted or what it returned.
         s_label = f"S{resolved_season:02d}" if resolved_season is not None else "S?"
         e_label = f"E{resolved_episode:02d}" if resolved_episode is not None else "E?"
+        note = specials_disabled_note(show, resolved_season)
         await self._emit(
             "warn",
-            f"No match: {filename} ({s_label}{e_label})",
+            f"No match: {filename} ({s_label}{e_label})" + (f". {note}" if note else ""),
             {
                 "path": entry.raw_path,
                 "season": resolved_season,

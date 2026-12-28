@@ -30,6 +30,7 @@ from jidou.services.filename_parser import FilenameParseResult, heuristic_se, pa
 from jidou.services.folder_routing import FolderCandidate, folder_candidate
 from jidou.services.llm_service import LLMService
 from jidou.services.path_resolution import auto_local_path_for
+from jidou.services.season_folders import season_accepts
 from jidou.services.show_lookup import find_show_by_exact_name, find_show_by_name
 from jidou.services.specials import SPECIALS_SEASON, wants_specials
 
@@ -343,6 +344,15 @@ class ParseOrchestrator:
                 # season would misfile the arc all over again.
                 logger.info(
                     "Ignoring LLM episode match S%sE%s for %s: season name says season %s",
+                    llm_ep_season,
+                    llm_ep_num,
+                    file.original_filename,
+                    season,
+                )
+                ep = None
+            if ep is not None and not season_accepts(season, ep.season_number):
+                logger.info(
+                    "Ignoring LLM episode match S%sE%s for %s: the file says season %s",
                     llm_ep_season,
                     llm_ep_num,
                     file.original_filename,
