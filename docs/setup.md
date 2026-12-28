@@ -110,6 +110,8 @@ Each path has two variables: a **host path** (used in the Docker volume mount) a
 | `LOCAL_ANIME_PATH` | Destination for `anime` content |
 | `LOCAL_MOVIE_PATH` | Destination for `movie` content |
 
+**All media must live inside these folders.** Jidou only reads, lists or moves media inside the three library paths, plus the staging path for downloads. Every show's folder must be under one of the libraries, and a symlink that leads outside them is not followed. To use another drive, mount it inside a library folder.
+
 **Windows example:**
 ```env
 LOCAL_STAGING_HOST_PATH=D:\media\staging

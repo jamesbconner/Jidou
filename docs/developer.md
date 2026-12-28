@@ -27,7 +27,8 @@ uv sync --extra dev
 nvm use
 cd frontend && npm ci && cd ..
 
-# Wire up git hooks
+# Wire up git hooks. The mypy hook runs `uv run`, so `uv` must be on PATH
+# when you commit: activate .venv first if that is where uv lives.
 pre-commit install
 
 # Start infrastructure
@@ -36,6 +37,30 @@ docker compose up postgres redis -d
 # Apply migrations
 uv run alembic upgrade head
 ```
+
+---
+
+## Moving an existing environment to Python 3.15
+
+If `uv` lives inside `.venv`, it can't rebuild that environment while running from it. Close anything using `.venv` (including editors), then run this from the repository root in a PowerShell window where `.venv` is not activated:
+
+```powershell
+# 1. Put the pinned uv (see pyproject.toml) in a temporary environment
+Copy-Item .\.venv\Scripts\uv.exe $env:TEMP\uv-old.exe
+& $env:TEMP\uv-old.exe venv $env:TEMP\uvboot
+& $env:TEMP\uv-old.exe pip install --python $env:TEMP\uvboot uv==0.14.0
+$uv = "$env:TEMP\uvboot\Scripts\uv.exe"
+
+# 2. Set the old environment aside. If this fails, something is still using it.
+Rename-Item .venv .venv-old
+
+# 3. Build the new one from the lockfile
+& $uv python install 3.15
+& $uv venv --python 3.15 --managed-python .venv
+& $uv sync --extra dev --locked
+```
+
+Once `.venv\Scripts\python.exe --version` reports 3.15, delete `.venv-old`, `$env:TEMP\uvboot` and `$env:TEMP\uv-old.exe`. On Linux or macOS the same steps apply with `.venv/bin/uv`. Packages added to the old environment by hand do not carry over.
 
 ---
 

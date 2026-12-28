@@ -45,6 +45,19 @@ Common operational failures with diagnosis steps and resolutions.
 
 ---
 
+## "Outside the configured library folders"
+
+**Symptoms:** Scan Local Files or linking a file fails with this message, saving a show's path is refused, a routed file goes to `error`, or a season folder that used to be scanned now shows nothing.
+
+**Root cause:** Jidou only touches media inside `LOCAL_TV_PATH`, `LOCAL_ANIME_PATH` and `LOCAL_MOVIE_PATH` (plus `LOCAL_STAGING_PATH` for downloads). The show folder, or a symlink below it, resolves to somewhere else.
+
+**Resolution:**
+1. Check the show's folder on the Show Detail page (**Edit Path**) and set it under a library.
+2. For a season folder that is a symlink to another drive, move the folder under a library, or mount that drive inside one. In Docker the path is checked as the container sees it.
+3. A file marked `error` is not retried by itself. Match it again after fixing the location.
+
+---
+
 ## Parse cycle not detecting new SFTP files
 
 **Symptoms:** You know new files exist on the remote server, but after running `scan` no new records appear.
