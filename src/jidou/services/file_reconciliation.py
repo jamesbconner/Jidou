@@ -38,8 +38,11 @@ class ReconciliationResult:
     restored: int
 
 
-def _paths_present(paths: list[str]) -> list[bool]:
+def _paths_present(paths: list[str], boundary: MediaBoundary) -> list[bool | None]:
     """Synchronously check which of *paths* are real files. Run off the event loop.
+
+    A path outside the media folders is not touched and yields ``None``. Both
+    that check and the existence check hit the filesystem, so both live here.
 
     ``local_path`` is stored in its JSON/DB-safe encoded transport form (see
     ``path_transport.py`` — literal ``%`` becomes ``%25``, non-UTF-8 bytes are
@@ -47,7 +50,10 @@ def _paths_present(paths: list[str]) -> list[bool]:
     ``Path.is_file()`` — same as ``link-file`` and ``RouteOrchestrator`` do —
     or an encoded-but-present file would be misreported as gone.
     """
-    return [Path(decode_path_bytes(p)).is_file() for p in paths]
+    return [
+        Path(path).is_file() if boundary.in_media(path) else None
+        for path in map(decode_path_bytes, paths)
+    ]
 
 
 async def reconcile_local_file_existence(
@@ -81,22 +87,20 @@ async def reconcile_local_file_existence(
         DownloadedFile.status.not_in(_IN_FLIGHT_STATUSES),
         ~DownloadedFile.remote_path.like(f"{SYNTHETIC_IMPORT_SCHEME}%"),
     )
-    boundary = MediaBoundary.from_settings(settings)
-    # A row outside the media folders can't be checked, so its status is left as is.
-    rows = [
-        row
-        for row in (await db_session.execute(stmt)).scalars().all()
-        if row.local_path is not None and boundary.in_media(decode_path_bytes(row.local_path))
-    ]
+    rows = list((await db_session.execute(stmt)).scalars().all())
     if not rows:
         return ReconciliationResult(marked_missing=0, restored=0)
 
     paths = [row.local_path for row in rows if row.local_path is not None]
-    present = await asyncio.to_thread(_paths_present, paths)
+    boundary = MediaBoundary.from_settings(settings)
+    present = await asyncio.to_thread(_paths_present, paths, boundary)
 
     marked_missing = 0
     restored = 0
     for row, exists in zip(rows, present, strict=True):
+        # A row outside the media folders can't be checked, so it is left as is.
+        if exists is None:
+            continue
         if not exists and row.status != FileStatus.MISSING:
             row.status = FileStatus.MISSING
             marked_missing += 1

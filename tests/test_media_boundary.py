@@ -1,6 +1,7 @@
 """Media filesystem access is confined to the configured library and staging folders."""
 
 import os
+import threading
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -12,7 +13,11 @@ from jidou.api.routes import show_episodes, show_local_files
 from jidou.api.routes.files import verify_paths
 from jidou.config import settings
 from jidou.models.downloaded_file import FileStatus
-from jidou.orchestrators.route_orchestrator import RouteOrchestrator, RouteOutcome
+from jidou.orchestrators.route_orchestrator import (
+    RouteOrchestrator,
+    RouteOutcome,
+    _unique_destination,
+)
 from jidou.schemas.file_schema import FileMatchRequest, VerifyPathsRequest
 from jidou.schemas.show_schema import LinkFileRequest, LinkMovieFileRequest, ShowCreate, ShowPaths
 from jidou.services.file_reconciliation import reconcile_local_file_existence
@@ -274,3 +279,55 @@ async def test_reconciliation_leaves_rows_outside_the_boundary_alone(
     result = await reconcile_local_file_existence(session, 1)
 
     assert (result.marked_missing, row.status) == (0, FileStatus.ROUTED)
+
+
+def test_collision_name_skips_a_dangling_link(folders: dict[str, Path]) -> None:
+    season = folders["tv"] / "Show"
+    season.mkdir()
+    (season / "ep.mkv").write_bytes(b"x")
+    gone = folders["outside"] / "gone"
+    gone.mkdir()
+    _link_dir(season / "ep.1.mkv", gone)
+    gone.rmdir()
+
+    unique = _unique_destination(season / "ep.mkv", str(folders["staging"] / "ep.mkv"))
+
+    assert unique.name == "ep.2.mkv"
+
+
+def test_missing_library_root_does_not_list_its_parent(
+    boundary: MediaBoundary, folders: dict[str, Path]
+) -> None:
+    missing = folders["movies"]
+    (missing / "ep.mkv").unlink()
+    missing.rmdir()
+
+    with patch.object(Path, "iterdir", side_effect=AssertionError("listed outside")):
+        entries = scan_show_directory(str(missing), is_allowed=boundary.in_library_path)
+
+    assert entries == []
+
+
+@pytest.mark.parametrize("sys_name", ["/etc", "..", ".", "a/b", "a\\b"])
+def test_sys_name_must_be_a_single_folder_name(sys_name: str) -> None:
+    with pytest.raises(ValidationError, match="single folder name"):
+        ShowCreate(title="T", tmdb_id=1, sys_name=sys_name)
+
+
+@pytest.mark.asyncio
+async def test_reconciliation_checks_the_boundary_off_the_event_loop(
+    folders: dict[str, Path], configured: None
+) -> None:
+    row = MagicMock(local_path=str(folders["tv"] / "ep.mkv"), status=FileStatus.ROUTED)
+    session = _session()
+    session.execute.return_value.scalars.return_value.all.return_value = [row]
+    threads: list[int] = []
+
+    def _record(self: MediaBoundary, path: str) -> bool:
+        threads.append(threading.get_ident())
+        return True
+
+    with patch.object(MediaBoundary, "in_media", _record):
+        await reconcile_local_file_existence(session, 1)
+
+    assert threads and threading.get_ident() not in threads

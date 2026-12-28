@@ -21,10 +21,19 @@ function apiHeaders(extra?: Record<string, string>): Record<string, string> {
  * ApiError carrying the status and the backend's `detail` (or statusText when
  * the body is not JSON), so the four call sites cannot drift apart.
  */
+/** FastAPI validation errors arrive as a list; join their messages into one string. */
+function detailMessage(detail: unknown): unknown {
+  if (!Array.isArray(detail)) return detail
+  return detail
+    .map((item: { msg?: string }) => (item.msg ?? String(item)).replace(/^Value error, /, ''))
+    .join('; ')
+}
+
 async function ensureOk(res: Response): Promise<Response> {
   if (!res.ok) {
     const detail = await res.json().catch(() => ({ detail: res.statusText }))
-    throw new ApiError(res.status, detail.detail ?? res.statusText)
+    const message = detailMessage(detail.detail ?? res.statusText)
+    throw new ApiError(res.status, message as string)
   }
   return res
 }

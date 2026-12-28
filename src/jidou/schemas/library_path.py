@@ -1,4 +1,4 @@
-"""Request field type for a show's folder."""
+"""Request field types for a show's folder."""
 
 from typing import Annotated
 
@@ -15,4 +15,12 @@ def _require_library_path(value: str) -> str:
     return value
 
 
+def _require_folder_name(value: str) -> str:
+    """Reject a ``sys_name`` that would change which folder it names."""
+    if value in {".", ".."} or "/" in value or "\\" in value:
+        raise ValueError("sys_name must be a single folder name")
+    return value
+
+
 LibraryPath = Annotated[str, AfterValidator(_require_library_path)]
+FolderName = Annotated[str, AfterValidator(_require_folder_name)]

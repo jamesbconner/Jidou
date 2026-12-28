@@ -146,11 +146,16 @@ def _unique_destination(dest: Path, current_local_path: str | None) -> Path:
     Returns:
         *dest* itself, or the first free suffixed sibling of it.
     """
-    if not dest.exists() or str(current_local_path) == str(dest):
+
+    def _occupied(path: Path) -> bool:
+        # exists() is False for a dangling link, which a copy would follow.
+        return path.exists() or path.is_symlink() or path.is_junction()
+
+    if not _occupied(dest) or str(current_local_path) == str(dest):
         return dest
     counter = 1
     candidate = dest
-    while candidate.exists():
+    while _occupied(candidate):
         candidate = dest.parent / f"{dest.stem}.{counter}{dest.suffix}"
         counter += 1
     return candidate
