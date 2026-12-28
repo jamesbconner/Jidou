@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.8] — 2026-12-28
+
+Hotfix: a file is moved only once its episode is known.
+
+### Fixed
+- A file whose episode did not exist was moved into the library and marked routed, with no episode. It now stays where it is as **unmatched**, with the reason shown.
+- A manual match to a missing episode refreshes the show's episodes first. If the episode appears on a later sync, the file is matched and moved then.
+- A show rematch that finds a held file's episode sends the file on to be moved.
+- Switching a show's episode group kept the old season and episode numbers on its files, so they could be relinked to the wrong episode. The numbers are now dropped, and each file gets its own Data Quality record.
+
+### Changed
+- **Fix episodes** is offered on unmatched files that already have a show.
+
 ## [0.5.7] — 2026-12-28
 
 Hotfix: Parse reads the season folder, and looks episodes up the way Scan does.

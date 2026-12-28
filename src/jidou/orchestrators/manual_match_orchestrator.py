@@ -10,6 +10,11 @@ from jidou.errors import InvalidRequestError, NotFoundError
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.show import ContentType, Show
+from jidou.orchestrators._episode_refresh import (
+    CooldownEpisodeRefresher,
+    EpisodeRefresher,
+    TMDBEpisodeRefresher,
+)
 from jidou.orchestrators._show_provisioning import (
     generate_aliases_best_effort,
     insert_show_or_existing,
@@ -24,6 +29,7 @@ from jidou.services.episode_tracking import (
     dismiss_orphans_for_file,
     link_file_to_episode,
     mark_episode_tracked,
+    missing_episode_message,
 )
 from jidou.services.filename_parser import heuristic_se
 from jidou.services.folder_routing import folder_candidate
@@ -48,6 +54,10 @@ def _fill_missing_show_fields(show: Show, payload: FileMatchRequest) -> None:
         show.local_path = payload.local_path
     if payload.content_type and not show.content_type:
         show.content_type = ContentType(payload.content_type)
+
+
+# When each show was last refreshed for a manual match, across requests.
+_recent_refreshes: dict[int, float] = {}
 
 
 class ManualMatchOrchestrator:
@@ -76,11 +86,15 @@ class ManualMatchOrchestrator:
         tmdb: TMDBService,
         llm: LLMService | None = None,
         remote_roots: Sequence[str] = (),
+        episode_refresher: EpisodeRefresher | None = None,
     ) -> None:
         self.session = session
         self.tmdb = tmdb
         self.llm = llm
         self.remote_roots = tuple(remote_roots)
+        self.episode_refresher = episode_refresher or CooldownEpisodeRefresher(
+            TMDBEpisodeRefresher(session, tmdb), _recent_refreshes
+        )
 
     async def match(self, file: DownloadedFile, payload: FileMatchRequest) -> DownloadedFile:
         """Execute the manual-match pipeline and return the updated file.
@@ -353,6 +367,36 @@ class ManualMatchOrchestrator:
             file.id,
         )
 
+    async def _link_or_hold(self, file: DownloadedFile, show: Show) -> None:
+        """Link *file* to its episode, or leave it UNMATCHED so routing won't move it.
+
+        A miss on a readable number refreshes the show's episodes once and tries
+        again, since the episode may have aired since the last sync.
+
+        Args:
+            file: The file being assigned (mutated in place).
+            show: The show it was assigned to.
+        """
+        ep: Episode | None = None
+        if file.parsed_episode is not None:
+            ep = await resolve_episode(
+                self.session, show.id, file.parsed_season, file.parsed_episode
+            )
+            if ep is None and await self.episode_refresher.refresh_episodes(show):
+                ep = await resolve_episode(
+                    self.session, show.id, file.parsed_season, file.parsed_episode
+                )
+        if ep is None:
+            file.status = FileStatus.UNMATCHED
+            file.error_message = missing_episode_message(file, show.title)
+            return
+        # Also backfills a missing season, which enables Season NN routing.
+        link_file_to_episode(file, ep)
+        # Only dismiss the orphan once an episode is confirmed; keeping it
+        # otherwise preserves DQ visibility until the link is made.
+        await dismiss_orphans_for_file(self.session, file.id)
+        mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
+
     async def _assign(
         self, file: DownloadedFile, show: Show, *, remember_folder: bool = False
     ) -> None:
@@ -385,24 +429,8 @@ class ManualMatchOrchestrator:
             if se is not None:
                 file.parsed_season, file.parsed_episode = se
 
-        # Resolve episode_id from whatever season/episode info we now have.
-        # Handles three cases:
-        #   1. Regular TV: season + episode both known → exact match.
-        #   2. Anime (season=None, episode=N): absolute_episode_number, then Season-1 fallback.
-        #   3. No episode info at all: skip; route task will resolve later.
-        ep: Episode | None = None
-        if file.parsed_episode is not None:
-            ep = await resolve_episode(
-                self.session, show.id, file.parsed_season, file.parsed_episode
-            )
-            if ep is not None:
-                # Also backfills a missing season, which enables Season NN routing.
-                link_file_to_episode(file, ep)
-                # Only dismiss the orphan once an episode is confirmed; keeping it
-                # when episode_id stays None preserves DQ visibility until the
-                # route task resolves the link.
-                await dismiss_orphans_for_file(self.session, file.id)
-                mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
+        if (show.content_type or show.media_type) != "movie":
+            await self._link_or_hold(file, show)
 
         # Add the name this file was parsed as to the show's aliases, so the next file with
         # the same parsed name matches automatically instead of landing in

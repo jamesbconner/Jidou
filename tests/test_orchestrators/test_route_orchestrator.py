@@ -209,13 +209,15 @@ def _make_episode(
 
 def _make_session(
     file_show_pairs: list[tuple],
-    ep: MagicMock | None = None,
+    ep: object = "default",
 ) -> MagicMock:
     """Build a mock AsyncSession for RouteOrchestrator.run().
 
     ``execute`` serves only the files+shows query (``.all()``); episode lookups
     by primary key go through ``session.get`` and return *ep*.
     """
+    if ep == "default":
+        ep = _make_episode()
     session = MagicMock()
     session.flush = AsyncMock()
     session.commit = AsyncMock()
@@ -708,7 +710,7 @@ async def test_run_episode_tracking_resolved_via_parsed_numbers(tmp_path: Path) 
     session = MagicMock()
     session.flush = AsyncMock()
     session.commit = AsyncMock()
-    session.execute = AsyncMock(side_effect=[files_result, ep_result, orphan_result])
+    session.execute = AsyncMock(side_effect=[files_result, ep_result, ep_result, orphan_result])
 
     orch = RouteOrchestrator(session, _BOUNDARY)
     await orch.run()
@@ -753,7 +755,14 @@ async def test_run_episode_tracking_anime_falls_back_to_season_1(tmp_path: Path)
     session.flush = AsyncMock()
     session.commit = AsyncMock()
     session.execute = AsyncMock(
-        side_effect=[files_result, absolute_miss, season_1_hit, orphan_result]
+        side_effect=[
+            files_result,
+            absolute_miss,
+            season_1_hit,  # found before the move
+            absolute_miss,
+            season_1_hit,  # found again when tracking
+            orphan_result,
+        ]
     )
 
     orch = RouteOrchestrator(session, _BOUNDARY)
@@ -1076,7 +1085,9 @@ async def test_characterize_dry_run_mixed_files_never_touches_db_or_disk() -> No
     good_show = _make_show(show_id=10)
     bad_show = _make_show(show_id=11, local_path=None)
     bad_show.title = "Bad"
-    session, log, on_event = _recording_session([(routable, good_show), (skipped, bad_show)])
+    session, log, on_event = _recording_session(
+        [(routable, good_show), (skipped, bad_show)], ep=_make_episode()
+    )
 
     with patch("shutil.move") as mock_move:
         result = await RouteOrchestrator(session, _BOUNDARY).run(dry_run=True, on_event=on_event)
@@ -1199,11 +1210,8 @@ async def test_characterize_tracking_failure_after_move_counts_routed_and_failed
     show = _make_show(local_path=str(tmp_path / "show"))
     show.title = "Show"
     session, _log, on_event = _recording_session([(file, show)], ep=_make_episode())
-    # Episode lookup fails whether it goes through session.get or session.execute.
-    session.get = AsyncMock(side_effect=RuntimeError("db gone"))
-    files_result = MagicMock()
-    files_result.all.return_value = [(file, show)]
-    session.execute = AsyncMock(side_effect=[files_result, RuntimeError("db gone")])
+    # The lookup before the move succeeds; the one made while tracking fails.
+    session.get = AsyncMock(side_effect=[_make_episode(), RuntimeError("db gone")])
 
     result = await RouteOrchestrator(session, _BOUNDARY).run(on_event=on_event)
 

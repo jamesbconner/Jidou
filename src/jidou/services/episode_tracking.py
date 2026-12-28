@@ -67,12 +67,51 @@ def link_file_to_episode(file: DownloadedFile, ep: Episode) -> None:
         file.parsed_season = ep.season_number
 
 
+def missing_episode_message(file: DownloadedFile, show_title: str) -> str:
+    """Say why *file* is being held instead of moved.
+
+    Args:
+        file: The file whose episode could not be found.
+        show_title: Title of the show it is matched to.
+
+    Returns:
+        A message to store as the file's error message.
+    """
+    if file.parsed_episode is None:
+        wanted = "No episode number could be read"
+    elif file.parsed_season is None:
+        wanted = f"No episode {file.parsed_episode} in {show_title!r}"
+    else:
+        wanted = f"No S{file.parsed_season:02d}E{file.parsed_episode:02d} in {show_title!r}"
+    return f"{wanted}; the file was not moved. Pick an episode, or refresh the show and retry."
+
+
+def queue_for_routing(file: DownloadedFile, ep: Episode) -> None:
+    """Send a held (UNMATCHED) file on to routing now that it has an episode.
+
+    The parsed numbers are replaced by the episode's own, since routing picks
+    the season folder from them. A file in any other status is left alone.
+
+    Args:
+        file: ``DownloadedFile`` ORM object to mutate in place.
+        ep: The episode the file is now linked to.
+    """
+    if file.status != FileStatus.UNMATCHED:
+        return
+    file.episode_id = ep.id
+    file.parsed_season = ep.season_number
+    file.parsed_episode = ep.episode_number
+    file.status = FileStatus.MATCHED
+    file.error_message = None
+
+
 def detach_file_from_episode(file: DownloadedFile) -> None:
     """Unlink *file* because the user said its episode is wrong.
 
     The file is marked as decided by hand, so Parse leaves it alone, and its
     parsed numbers are dropped, so a show rematch cannot relink it from them.
-    A missing file stays ``MISSING``.
+    Any error message goes too: an unmatched file that carries one is taken to
+    be held for a missing episode. A missing file stays ``MISSING``.
 
     Args:
         file: ``DownloadedFile`` ORM object to mutate in place.
@@ -81,6 +120,7 @@ def detach_file_from_episode(file: DownloadedFile) -> None:
     file.parsed_season = None
     file.parsed_episode = None
     file.duplicate_of_file_id = None
+    file.error_message = None
     file.matched_by = MatchedBy.MANUAL
     if file.status != FileStatus.MISSING:
         file.status = FileStatus.UNMATCHED

@@ -8,12 +8,13 @@ stale tracking is cleared only when unreferenced) live in one tested place.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jidou.models.downloaded_file import DownloadedFile, MatchedBy
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.services.episode_tracking import (
     clear_if_unreferenced,
     dismiss_orphans_for_file,
     mark_episode_tracked,
+    queue_for_routing,
 )
 
 
@@ -90,6 +91,9 @@ async def relink_episode(
         file.parsed_season = None
         file.parsed_episode = None
         file.duplicate_of_file_id = None
+        if file.status == FileStatus.UNMATCHED:
+            # A reason left on an unmatched file marks it as held, not unlinked.
+            file.error_message = None
     else:
         # Any orphan record waiting for this file to be re-linked is now resolved.
         await dismiss_orphans_for_file(session, file.id)
@@ -101,6 +105,7 @@ async def relink_episode(
             mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
             file.parsed_season = ep.season_number
             file.parsed_episode = ep.episode_number
+            queue_for_routing(file, ep)
     # Clear the previous episode's tracking only when no other file still points to it.
     await clear_if_unreferenced(session, old_episode_id, new_episode_id)
 

@@ -234,6 +234,7 @@ async def test_routing_refuses_to_move_across_the_boundary(
         local_path=str(source),
         original_filename="ep.mkv",
         parsed_season=None,
+        parsed_episode=None,
         episode_id=None,
     )
     orchestrator = RouteOrchestrator(AsyncMock(), boundary)

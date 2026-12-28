@@ -3,10 +3,10 @@
 import logging
 from dataclasses import dataclass
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.show import Show
 from jidou.orchestrators._episode_refresh import TMDBEpisodeRefresher
@@ -18,7 +18,7 @@ from jidou.orchestrators.scan_orchestrator import ScanOrchestrator, ScanResult
 from jidou.orchestrators.tmdb_orchestrator import TMDBOrchestrator, TMDBSyncResult
 from jidou.services.callbacks import OnEvent, OnProgress
 from jidou.services.episode_lookup import resolve_episode
-from jidou.services.episode_tracking import link_file_to_episode
+from jidou.services.episode_tracking import link_file_to_episode, queue_for_routing
 from jidou.services.llm_service import LLMService
 from jidou.services.media_boundary import MediaBoundary
 from jidou.services.sftp_service import SFTPService
@@ -136,11 +136,22 @@ class SyncOrchestrator:
             tmdb_orch: Already-constructed TMDB orchestrator sharing this session.
         """
         # Find distinct show_ids that need help — includes anime (parsed_season=None).
+        # MATCHED files, plus hand-matched ones being held for a missing episode
+        # (Parse leaves those alone). Only a held file carries a reason, which is
+        # what keeps a deliberately unlinked file from being linked again.
+        awaiting_episode = or_(
+            DownloadedFile.status == FileStatus.MATCHED,
+            and_(
+                DownloadedFile.status == FileStatus.UNMATCHED,
+                DownloadedFile.matched_by == MatchedBy.MANUAL,
+                DownloadedFile.error_message.is_not(None),
+            ),
+        )
         gap_stmt = (
             select(DownloadedFile.show_id)
             .distinct()
             .where(
-                DownloadedFile.status == FileStatus.MATCHED,
+                awaiting_episode,
                 DownloadedFile.episode_id.is_(None),
                 DownloadedFile.parsed_episode.is_not(None),
                 DownloadedFile.show_id.is_not(None),
@@ -172,7 +183,7 @@ class SyncOrchestrator:
 
             # Retry episode lookup for the affected files (anime or regular).
             retry_stmt = select(DownloadedFile).where(
-                DownloadedFile.status == FileStatus.MATCHED,
+                awaiting_episode,
                 DownloadedFile.episode_id.is_(None),
                 DownloadedFile.show_id == sid,
                 DownloadedFile.parsed_episode.is_not(None),
@@ -186,6 +197,7 @@ class SyncOrchestrator:
                 if ep is not None:
                     # Also backfills the season so RouteOrchestrator lands in Season NN.
                     link_file_to_episode(file, ep)
+                    queue_for_routing(file, ep)
                     logger.debug(
                         "Phase 4.5: resolved episode_id=%d for file id=%d (%r)",
                         ep.id,

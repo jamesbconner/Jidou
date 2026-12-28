@@ -15,7 +15,11 @@ from jidou.models.show import Show
 from jidou.orchestrators._events import EventSink
 from jidou.services.callbacks import OnEvent, OnProgress
 from jidou.services.episode_lookup import resolve_episode
-from jidou.services.episode_tracking import dismiss_orphans_for_file, mark_episode_tracked
+from jidou.services.episode_tracking import (
+    dismiss_orphans_for_file,
+    mark_episode_tracked,
+    missing_episode_message,
+)
 from jidou.services.file_move import move_file
 from jidou.services.library_layout import final_path_for, unique_destination
 from jidou.services.media_boundary import MediaBoundary
@@ -38,6 +42,7 @@ class RouteOutcome(Enum):
 
     ROUTED = auto()  # moved, already in place, or (dry run) would be routed
     FAILED = auto()
+    HELD = auto()  # no episode, so not moved: counted as neither routed nor failed
     SKIPPED_NO_COMMIT = auto()  # dry-run skip: counted nowhere, nothing committed
     # Marked ROUTED, then a later step (tracking, retry commit) raised. The batch
     # result has always counted such a file as both routed and failed; kept as is.
@@ -59,31 +64,34 @@ class RouteOrchestrator:
         self.session = session
         self.boundary = boundary
 
-    async def _update_episode_tracking(self, file: DownloadedFile, show_id: int) -> None:
-        """Set the routed file's episode as tracked.
+    async def _find_episode(self, file: DownloadedFile, show_id: int) -> Episode | None:
+        """Return the file's episode without changing anything.
 
-        For manually-matched files (``episode_id=None`` after the match
-        endpoint clears it) we resolve the episode by parsed season/episode
-        numbers and write back ``file.episode_id``.
+        The stored link wins; otherwise the parsed numbers are looked up, which
+        covers manual matches and anime with no season (absolute number, then
+        Season 1).
+
+        Args:
+            file: The file being routed.
+            show_id: Show to search within when resolving by parsed numbers.
+
+        Returns:
+            The episode, or None when there is none.
+        """
+        if file.episode_id is not None:
+            return await self.session.get(Episode, file.episode_id)
+        if file.parsed_episode is None:
+            return None
+        return await resolve_episode(self.session, show_id, file.parsed_season, file.parsed_episode)
+
+    async def _update_episode_tracking(self, file: DownloadedFile, show_id: int) -> None:
+        """Set the routed file's episode as tracked, writing back ``file.episode_id``.
 
         Args:
             file: The just-routed DownloadedFile (episode_id may be None).
             show_id: Show to search within when resolving by parsed numbers.
         """
-        if file.episode_id is not None:
-            ep = await self.session.get(Episode, file.episode_id)
-        elif file.parsed_episode is not None:
-            # Covers both regular TV (season + episode known) and anime
-            # (season=None -> absolute_episode_number, then Season-1 fallback).
-            ep = await resolve_episode(
-                self.session, show_id, file.parsed_season, file.parsed_episode
-            )
-            if ep is not None:
-                file.episode_id = ep.id
-                await dismiss_orphans_for_file(self.session, file.id)
-        else:
-            ep = None
-
+        ep = await self._find_episode(file, show_id)
         if ep is None:
             logger.warning(
                 "Cannot track episode for file id=%d (%r): "
@@ -98,30 +106,48 @@ class RouteOrchestrator:
             )
             return
 
+        if file.episode_id is None:
+            file.episode_id = ep.id
+            await dismiss_orphans_for_file(self.session, file.id)
         # local_path is already the final routed path by this point (set by
         # _mark_routed() before this is called) — falling back to
         # original_filename only covers the case where routing left it unset.
         mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
 
-    async def _effective_season(self, file: DownloadedFile, *, is_movie: bool) -> int | None:
-        """Return the season used to pick the destination directory.
-
-        For anime parsed without a season (``parsed_season=None``), the
-        ParseOrchestrator now backfills ``parsed_season`` from the resolved
-        episode. For files that were matched before that fix, recover the season
-        from the episode row here so the file doesn't land at the show root.
+    async def _hold(
+        self, file: DownloadedFile, show: Show, *, dry_run: bool, sink: EventSink
+    ) -> RouteOutcome:
+        """Leave a file with no episode where it is, as UNMATCHED.
 
         Args:
-            file: The file being routed.
-            is_movie: Whether the show is a movie (movies never use a season).
+            file: The file to hold.
+            show: Its show.
+            dry_run: When True nothing is written or committed.
+            sink: Event sink for the warning.
 
         Returns:
-            The season number, or None when there is none to use.
+            ``HELD``.
         """
-        if file.parsed_season is not None or is_movie or file.episode_id is None:
-            return file.parsed_season
-        ep = await self.session.get(Episode, file.episode_id)
-        return ep.season_number if ep is not None else None
+        reason = missing_episode_message(file, show.title)
+        logger.warning("Holding file id=%d (show id=%d): %s", file.id, show.id, reason)
+        await sink(
+            "warn",
+            f"Held {file.original_filename!r}: {reason}",
+            {"file_id": file.id, "show_id": show.id},
+        )
+        if not dry_run:
+            file.status = FileStatus.UNMATCHED
+            file.error_message = reason
+            await self.session.flush()
+            await self.session.commit()
+        return RouteOutcome.HELD
+
+    @staticmethod
+    def _already_moved(file: DownloadedFile) -> bool:
+        """Whether an interrupted route left nothing at the source to hold back."""
+        if file.status != FileStatus.ROUTING or file.local_path is None:
+            return False
+        return not Path(decode_path_bytes(file.local_path)).exists()
 
     async def _mark_routed(self, file: DownloadedFile, dest: Path | None, show_id: int) -> None:
         """Record a successful route and set the episode as tracked.
@@ -352,6 +378,28 @@ class RouteOrchestrator:
             return "Destination is outside the configured library folders"
         return None
 
+    @staticmethod
+    def _destination(
+        file: DownloadedFile, show: Show, episode: Episode | None, *, is_movie: bool
+    ) -> Path:
+        """Compute where *file* belongs, taking a missing season from its episode.
+
+        Args:
+            file: The file being routed.
+            show: Its show; ``local_path`` must be set.
+            episode: The file's episode, if one was found.
+            is_movie: Whether the show is a movie (movies never use a season).
+
+        Returns:
+            The destination path.
+        """
+        season = file.parsed_season
+        if season is None and episode is not None:
+            season = episode.season_number
+        return final_path_for(
+            str(show.local_path), season, file.original_filename, is_movie=is_movie
+        )
+
     async def _route_one(
         self, file: DownloadedFile, show: Show, *, dry_run: bool, sink: EventSink
     ) -> RouteOutcome:
@@ -384,20 +432,19 @@ class RouteOrchestrator:
                 sink=sink,
             )
 
+        # The episode is settled before anything moves.
         is_movie = (show.content_type or show.media_type) == "movie"
-        effective_season = await self._effective_season(file, is_movie=is_movie)
-        dest = final_path_for(
-            show.local_path,
-            effective_season,
-            file.original_filename,
-            is_movie=is_movie,
-        )
+        episode = None if is_movie else await self._find_episode(file, show.id)
+        dest = self._destination(file, show, episode, is_movie=is_movie)
 
         # A link below the show folder, or a stored source path, can still lead
         # outside, so both ends of the move are checked.
         violation = self._boundary_violation(file.local_path, dest)
         if violation:
             return await self._skip(file, show, violation, dry_run=dry_run, sink=sink)
+
+        if not is_movie and episode is None and not self._already_moved(file):
+            return await self._hold(file, show, dry_run=dry_run, sink=sink)
 
         if dry_run:
             logger.info(

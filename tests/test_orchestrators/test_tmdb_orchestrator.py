@@ -1061,9 +1061,8 @@ def _make_downloaded_file(*, id=1, episode_id=1):
 
 
 def _make_apply_session(tracked_episodes=None, downloaded_files=None, episodes_removed_count=0):
-    """Session double for apply_episode_group's call sequence: a tracked-
-    episode select, a downloaded-file select (only issued when tracked
-    episodes exist), then an Episode bulk delete. episodes_removed_count is
+    """Session double for apply_episode_group's call sequence: a linked-or-tracked
+    episode select, a downloaded-file select, then an Episode bulk delete. episodes_removed_count is
     answered via session.scalar(), a separate call from execute().
     """
     session = MagicMock()
@@ -1073,11 +1072,9 @@ def _make_apply_session(tracked_episodes=None, downloaded_files=None, episodes_r
     tracked_result = MagicMock()
     tracked_result.scalars.return_value.all.return_value = tracked_episodes or []
 
-    execute_side_effects = [tracked_result]
-    if tracked_episodes:
-        files_result = MagicMock()
-        files_result.scalars.return_value.all.return_value = downloaded_files or []
-        execute_side_effects.append(files_result)
+    files_result = MagicMock()
+    files_result.scalars.return_value.all.return_value = downloaded_files or []
+    execute_side_effects = [tracked_result, files_result]
     execute_side_effects.append(MagicMock())  # the Episode delete statement
 
     session.execute = AsyncMock(side_effect=execute_side_effects)
@@ -1746,8 +1743,8 @@ class TestUpsertCharacterization:
             (502, 1, 2, 2, "Combined Ep 2", "o2", date(2026, 1, 8), 44, None, None, 1),
         ]
         assert show.episode_group_map is None
-        # tracked-episode select + delete only: apply never looks episodes up by id
-        assert session.execute.await_count == 2
+        # episode select + file select + delete: apply never looks episodes up by id
+        assert session.execute.await_count == 3
 
     async def test_apply_episode_group_missing_id_raises_after_delete_and_partial_adds(self):
         detail = {
@@ -1770,6 +1767,6 @@ class TestUpsertCharacterization:
         with pytest.raises(KeyError):
             await TMDBOrchestrator(session, tmdb).apply_episode_group(show, "g")
 
-        assert session.execute.await_count == 2  # tracked select + delete already issued
+        assert session.execute.await_count == 3  # both selects + delete already issued
         assert session.add.call_count == 1
         assert session.flush.await_count == 1  # the post-delete flush only
