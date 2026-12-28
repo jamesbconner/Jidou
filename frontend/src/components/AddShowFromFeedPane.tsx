@@ -424,9 +424,10 @@ export function AddShowFromFeedPane({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pick])
 
-  // Live preview of hand edits against the feed's current titles.
-  const debouncedInclude = useDebounce(include, 500)
-  const debouncedExclude = useDebounce(exclude, 500)
+  // Live preview of hand edits against the feed's current titles. The two boxes
+  // share one debounce, so a preview never pairs a new value with a stale one.
+  const filter = useMemo(() => ({ include, exclude }), [include, exclude])
+  const { include: debouncedInclude, exclude: debouncedExclude } = useDebounce(filter, 500)
   const lastTested = useRef<string>('')
   useEffect(() => {
     if (!parsedName || !pick) return
