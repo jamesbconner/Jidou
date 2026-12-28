@@ -86,6 +86,13 @@ def _exec_result(scalar: object = None, count: int | None = None) -> MagicMock:
     return r
 
 
+def _no_duplicate() -> MagicMock:
+    """Result of the lookup for another file already on the episode: none."""
+    result = MagicMock()
+    result.scalars.return_value.first.return_value = None
+    return result
+
+
 def _tmdb_service() -> MagicMock:
     """Return an autospecced TMDB service double to inject into the orchestrator."""
     return create_autospec(TMDBService, instance=True)
@@ -173,7 +180,7 @@ async def test_match_show_id_sets_matched_status() -> None:
     # show lookup, episode-resolution lookup, orphan dismissal
     episode = MagicMock(id=7, season_number=1)
     session = _make_session(
-        [_exec_result(scalar=show), _exec_result(scalar=episode), _exec_result()]
+        [_exec_result(scalar=show), _exec_result(scalar=episode), _no_duplicate(), _exec_result()]
     )
 
     result = await ManualMatchOrchestrator(session, _tmdb_service()).match(
@@ -408,6 +415,7 @@ async def test_match_does_not_clear_tracking_when_episode_unchanged() -> None:
         [
             _exec_result(scalar=show),
             _exec_result(scalar=same_ep),  # heuristic resolves back to the SAME episode
+            _no_duplicate(),
             _exec_result(),  # orphan-dismiss delete (result ignored)
         ]
     )
@@ -481,6 +489,7 @@ async def test_match_tmdb_id_creates_show_and_matches() -> None:
         [
             _exec_result(scalar=None),  # tmdb_id lookup miss -> create
             _exec_result(scalar=MagicMock(id=7, season_number=1)),  # heuristic episode lookup
+            _no_duplicate(),
             _exec_result(),  # orphan dismissal
         ]
     )

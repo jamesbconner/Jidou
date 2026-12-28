@@ -22,6 +22,7 @@ from jidou.schemas.show_schema import (
     AssignImportRequest,
     LinkFileRequest,
 )
+from jidou.services.duplicate_files import only_missing_files_hold
 from jidou.services.episode_tracking import (
     clear_episode_tracking,
     detach_file_from_episode,
@@ -603,7 +604,7 @@ async def link_episode_file(
         raise HTTPException(status_code=422, detail="Path must be inside the show's local path")
 
     if ep.file_tracked:
-        if not payload.replace:
+        if not payload.replace and not await only_missing_files_hold(db_session, ep.id):
             raise HTTPException(
                 status_code=422,
                 detail=(

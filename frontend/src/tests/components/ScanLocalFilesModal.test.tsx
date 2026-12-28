@@ -58,6 +58,7 @@ function scannedFile(over: Partial<ScannedFileMatch>): ScannedFileMatch {
     episode: null,
     status: 'unmatched',
     cleared_by_user: false,
+    replaces_missing: false,
     ...over,
   }
 }
@@ -212,5 +213,33 @@ describe('ScanLocalFilesModal — files the user unlinked', () => {
     expect(await screen.findByText(/you changed this file by hand/)).toBeInTheDocument()
     expect(screen.getByRole('combobox')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Confirm All Matched (0)' })).toBeDisabled()
+  })
+})
+
+describe('ScanLocalFilesModal — replacing a missing file', () => {
+  test('links without a replace flag and says the old file is gone', async () => {
+    const ep = episode({ id: 10, file_tracked: true })
+    const rows = [scannedFile({ status: 'matched', episode: ep, replaces_missing: true })]
+    let linkBody: { replace?: boolean } | undefined
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/episodes')) return mockResponse([ep])
+      if (url.includes('/scan-local-files')) return mockResponse(rows)
+      if (url.includes('/link-file')) {
+        linkBody = JSON.parse(String(init?.body)) as typeof linkBody
+        return mockResponse({ id: 1, status: 'routed' })
+      }
+      return mockResponse(null)
+    })
+    render(createElement(ScanLocalFilesModal, { showId: 1, onClose: vi.fn() }), {
+      wrapper: makeWrapper(),
+    })
+
+    expect(await screen.findByText(/replaces a missing file/)).toBeInTheDocument()
+    expect(screen.queryByText(/already tracked/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm All Matched (1)' }))
+
+    await waitFor(() => expect(linkBody).toBeDefined())
+    expect(linkBody?.replace).toBeUndefined()
   })
 })

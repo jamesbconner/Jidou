@@ -5060,6 +5060,12 @@ export interface components {
              * @default false
              */
             cleared_by_user: boolean;
+            /**
+             * Replaces Missing
+             * @description The proposed episode is tracked only by files that are gone, so linking this one needs no replace flag
+             * @default false
+             */
+            replaces_missing: boolean;
             /** Season */
             season?: number | null;
             /** Episode Number */

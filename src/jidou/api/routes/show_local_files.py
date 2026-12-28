@@ -117,6 +117,11 @@ async def scan_show_local_files(
     # Episodes already claimed: by a file row, or by an earlier row in this same
     # scan, so two files are never both "matched" to one episode.
     claimed_episode_ids = {row.episode_id for row in rows if row.episode_id is not None}
+    # A file that is gone does not stop a replacement from taking its episode.
+    held_by_missing = claimed_episode_ids - {
+        row.episode_id for row in rows if row.status != FileStatus.MISSING
+    }
+    claimed_episode_ids -= held_by_missing
     for entry in entries:
         matches = known.matching(entry.raw_path)
         if any(row.episode_id is not None or row.status in _HIDDEN_STATUSES for row in matches):
@@ -134,9 +139,10 @@ async def scan_show_local_files(
             for row in matches
         )
 
+        replaces_missing = ep is not None and ep.id in held_by_missing
         if ep is None:
             status: Literal["matched", "unmatched", "conflict"] = "unmatched"
-        elif ep.file_tracked or ep.id in claimed_episode_ids:
+        elif (ep.file_tracked and not replaces_missing) or ep.id in claimed_episode_ids:
             status = "conflict"
         else:
             status = "matched"
@@ -159,6 +165,7 @@ async def scan_show_local_files(
                 episode_number=episode_number,
                 episode=EpisodeBrief.model_validate(ep) if ep is not None else None,
                 status=status,
+                replaces_missing=replaces_missing and status == "matched",
                 note=specials_disabled_note(show, season) if ep is None else None,
             )
         )

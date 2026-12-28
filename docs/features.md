@@ -99,7 +99,7 @@ If the show is found but the file's episode is not in the database yet (typicall
 
 **Where Jidou will look:** media is only read, listed or moved inside `LOCAL_TV_PATH`, `LOCAL_ANIME_PATH` and `LOCAL_MOVIE_PATH`, plus `LOCAL_STAGING_PATH` for downloads awaiting routing. A show folder outside the libraries is rejected, and a symlink leading out of them is not followed.
 
-The same scan also reconciles a `missing` status: if a tracked file's on-disk path no longer exists (renamed/moved/deleted outside the app), it's flagged `missing` so it stops showing up as a candidate in "Pick existing file" pickers, and automatically restored to its prior status if the file reappears at the same path on a later scan. The **Match File** picker also calls `POST /api/files/verify-paths` on open, so a vanished file drops out of the candidate list immediately rather than waiting for the next scan.
+The same scan also reconciles a `missing` status: if a tracked file's on-disk path no longer exists (renamed/moved/deleted outside the app), it's flagged `missing` so it stops showing up as a candidate in "Pick existing file" pickers, and automatically restored to its prior status if the file reappears at the same path on a later scan. The **Match File** picker also calls `POST /api/files/verify-paths` on open, so a vanished file drops out of the candidate list immediately rather than waiting for the next scan. Nothing is changed if the show's folder cannot be reached (an unmounted share, for example), and episode tracking is never cleared. A file that reappears in the library goes back to `routed`. A missing file does not block its replacement, which can be confirmed without replace.
 
 ![Scan Local Files modal](screenshots/scan-local-files-modal.png)
 

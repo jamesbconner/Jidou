@@ -2,7 +2,9 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from jidou.models.downloaded_file import FileStatus
+import pytest
+
+from jidou.models.downloaded_file import FileStatus, MatchedBy
 from jidou.orchestrators.parse_orchestrator import ParseOrchestrator
 from tests.test_orchestrators.test_match_orchestrator import (
     _llm,
@@ -155,3 +157,34 @@ async def test_an_absolute_number_resolves_within_the_folder_season() -> None:
     )
 
     assert (file.episode_id, file.parsed_season, file.parsed_episode) == (7, 2, 5)
+
+
+@pytest.mark.parametrize(
+    ("llm_parsed", "llm_picked", "expected"),
+    [
+        (True, False, MatchedBy.LLM),
+        (False, True, MatchedBy.LLM),
+        (False, False, MatchedBy.HEURISTIC),
+    ],
+)
+async def test_llm_is_credited_only_when_it_produced_the_result(
+    llm_parsed: bool, llm_picked: bool, expected: MatchedBy
+) -> None:
+    """A configured LLM that failed or was never needed did not make the match."""
+    file = _make_file(filename="Show.S01E01.mkv")
+    show = _make_show()
+    show.media_type = "tv"
+    row = _row(5, 1, 1)
+    session, _ = _recording_parse_session([file])
+    picked = (row, 1, 1) if llm_picked else (None, None, None)
+    with (
+        patch(f"{_MOD}.parse_filename", AsyncMock(return_value=_parsed(llm_ok=llm_parsed))),
+        patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
+        patch(_LOOKUP, AsyncMock(return_value=None if llm_picked else row)),
+        patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=picked)),
+        patch(f"{_MOD}.find_duplicate_original", AsyncMock(return_value=None)),
+        patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
+    ):
+        await ParseOrchestrator(session, llm=_llm()).run()
+
+    assert file.matched_by == expected

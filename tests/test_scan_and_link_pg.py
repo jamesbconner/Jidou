@@ -160,6 +160,7 @@ async def test_scan_reports_conflict_for_an_episode_another_row_links(
         episode_id=ep.id,
         status=FileStatus.MATCHED,
     )
+    _media(tmp_path, "Season 02/other.mkv")
     _media(tmp_path, "Season 02/Show S02E01.mkv")
 
     assert [r.status for r in await _scan(session, show)] == ["conflict"]

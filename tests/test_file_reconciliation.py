@@ -1,5 +1,6 @@
 """Tests for jidou.services.file_reconciliation."""
 
+import tempfile
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -16,6 +17,7 @@ def _make_row(
     *, local_path: str | None, status: FileStatus, episode_id: int | None = None
 ) -> MagicMock:
     row = MagicMock()
+    row.remote_path = "/remote/file.mkv"
     row.local_path = local_path
     row.status = status
     row.episode_id = episode_id
@@ -28,6 +30,8 @@ def _make_session(rows: list[MagicMock]) -> MagicMock:
     result.scalars.return_value.all.return_value = rows
     session.execute = AsyncMock(return_value=result)
     session.commit = AsyncMock()
+    show = MagicMock(local_path=tempfile.gettempdir(), content_type="tv", media_type="tv")
+    session.get = AsyncMock(return_value=show)
     return session
 
 
@@ -62,8 +66,8 @@ async def test_leaves_row_alone_when_file_present(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_restores_matched_row_when_file_reappears(tmp_path) -> None:
-    """A MISSING row with an episode_id reverts to MATCHED once its file is back."""
+async def test_restores_library_row_to_routed_when_file_reappears(tmp_path) -> None:
+    """A MISSING library row with an episode_id is ROUTED again once its file is back."""
     real_file = tmp_path / "back.mkv"
     real_file.write_text("data")
     row = _make_row(local_path=str(real_file), status=FileStatus.MISSING, episode_id=7)
@@ -73,7 +77,7 @@ async def test_restores_matched_row_when_file_reappears(tmp_path) -> None:
 
     assert outcome.marked_missing == 0
     assert outcome.restored == 1
-    assert row.status == FileStatus.MATCHED
+    assert row.status == FileStatus.ROUTED
 
 
 @pytest.mark.asyncio
@@ -102,23 +106,20 @@ async def test_no_rows_is_a_no_op() -> None:
 
 
 @pytest.mark.asyncio
-async def test_query_excludes_synthetic_import_rows() -> None:
-    """The select statement filters out synthetic-import rows at the SQL level.
+async def test_imported_row_outside_the_show_folder_is_left_alone() -> None:
+    """A host path (e.g. a Windows drive letter) cannot be checked from the container.
 
-    Regression test (Bugbot finding on PR #568): bulk path-import and "Enter
-    file path" both record a DownloadedFile keyed by a synthetic-import://
-    remote_path, sometimes using a host/catalog path (e.g. a Windows drive
-    letter) that can never resolve inside this container. Reconciliation
-    must never treat those as verifiable, or it would flag perfectly valid
-    tracked files as missing.
+    Regression test (Bugbot finding on PR #568): flagging it would mark a
+    valid tracked file as missing.
     """
-    session = _make_session([])
+    row = _make_row(local_path="Z:\\Library\\Show\\ep.mkv", status=FileStatus.ROUTED)
+    row.remote_path = "synthetic-import://Z:\\Library\\Show\\ep.mkv"
+    session = _make_session([row])
 
-    await reconcile_local_file_existence(session, show_id=1)
+    outcome = await reconcile_local_file_existence(session, show_id=1)
 
-    stmt = session.execute.call_args[0][0]
-    compiled = str(stmt.compile(compile_kwargs={"literal_binds": True}))
-    assert "synthetic-import" in compiled
+    assert outcome.marked_missing == 0
+    assert row.status == FileStatus.ROUTED
 
 
 @pytest.mark.asyncio

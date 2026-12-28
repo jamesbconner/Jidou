@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.config import settings
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.models.show import Show
 from jidou.services.media_boundary import MediaBoundary
+from jidou.services.path_parser import resolve_show_root
 from jidou.services.path_transport import decode_path_bytes
-from jidou.services.synthetic_file import SYNTHETIC_IMPORT_SCHEME
+from jidou.services.synthetic_file import is_synthetic_remote_path
 
 logger = logging.getLogger(__name__)
 
@@ -56,23 +58,61 @@ def _paths_present(paths: list[str], boundary: MediaBoundary) -> list[bool | Non
     ]
 
 
+def _available_show_root(show: Show | None, boundary: MediaBoundary) -> Path | None:
+    """Return the show's folder if it can be reached now. Run off the event loop.
+
+    Args:
+        show: The show being reconciled.
+        boundary: The media folders.
+
+    Returns:
+        The folder, or None when the show has none or it is not there (for
+        example because a network share is not mounted).
+    """
+    if show is None or not show.local_path or not boundary.in_library(show.local_path):
+        return None
+    return resolve_show_root(show.local_path, boundary.in_library_path)
+
+
+def _checkable(row: DownloadedFile, roots: tuple[Path, ...]) -> bool:
+    """Whether *row*'s stored path can be trusted to be one this process can see.
+
+    An imported record may hold the host's own path (e.g. a Windows drive
+    letter) rather than one visible in this container, so it is only checked
+    when its path is inside the show's folder.
+    """
+    if row.local_path is None:
+        return False
+    if not is_synthetic_remote_path(row.remote_path):
+        return True
+    path = Path(decode_path_bytes(row.local_path))
+    return any(path.is_relative_to(root) for root in roots)
+
+
+def _restored_status(row: DownloadedFile, *, is_movie: bool, boundary: MediaBoundary) -> FileStatus:
+    """Status for a missing file that is back: routed when it sits in the library."""
+    linked = row.episode_id is not None or is_movie
+    in_library = boundary.in_library(decode_path_bytes(str(row.local_path)))
+    if in_library and (linked or is_synthetic_remote_path(row.remote_path)):
+        return FileStatus.ROUTED
+    return FileStatus.MATCHED if row.episode_id is not None else FileStatus.UNMATCHED
+
+
 async def reconcile_local_file_existence(
     db_session: AsyncSession, show_id: int
 ) -> ReconciliationResult:
     """Sync ``downloaded_files.status`` for a show against on-disk reality.
 
     Flags rows whose ``local_path`` no longer exists as ``FileStatus.MISSING``,
-    and restores previously-flagged rows to ``unmatched``/``matched`` if their
-    file has reappeared at the same path. Skips rows in an in-flight pipeline
-    status, where ``local_path`` may be unset or only a transient staging path.
+    and restores previously-flagged rows whose file has reappeared: to
+    ``routed`` when it is in the library, else to ``matched``/``unmatched``.
+    Skips rows in an in-flight pipeline status, where ``local_path`` may be
+    unset or only a transient staging path, and imported records whose path is
+    outside the show's folder (see :func:`_checkable`).
 
-    Also skips synthetic-import rows (``remote_path`` starting with
-    ``synthetic-import://``) entirely: these record a file bulk path-import
-    or "Enter file path" linked after the fact, sometimes using the host's
-    own filesystem path (e.g. a Windows drive letter) rather than a path
-    visible inside this container — there's no way to tell the two apart
-    from the stored string alone, so treating either as verifiable risks
-    flagging perfectly valid tracked files as missing.
+    Nothing is changed when the show's folder is not there, since that usually
+    means a share is not mounted rather than that every file is gone. Episode
+    tracking is never cleared here.
 
     Args:
         db_session: DB session (injected).
@@ -81,20 +121,32 @@ async def reconcile_local_file_existence(
     Returns:
         Counts of rows newly marked missing and rows restored.
     """
+    nothing = ReconciliationResult(marked_missing=0, restored=0)
+    show = await db_session.get(Show, show_id)
+    boundary = MediaBoundary.from_settings(settings)
+    root = await asyncio.to_thread(_available_show_root, show, boundary)
+    if show is None or root is None:
+        logger.warning(
+            "file_reconciliation.skipped: show folder unavailable", extra={"show_id": show_id}
+        )
+        return nothing
+
     stmt = select(DownloadedFile).where(
         DownloadedFile.show_id == show_id,
         DownloadedFile.local_path.is_not(None),
         DownloadedFile.status.not_in(_IN_FLIGHT_STATUSES),
-        ~DownloadedFile.remote_path.like(f"{SYNTHETIC_IMPORT_SCHEME}%"),
     )
-    rows = list((await db_session.execute(stmt)).scalars().all())
+    roots = (root, Path(str(show.local_path)))
+    rows = [
+        row for row in (await db_session.execute(stmt)).scalars().all() if _checkable(row, roots)
+    ]
     if not rows:
-        return ReconciliationResult(marked_missing=0, restored=0)
+        return nothing
 
     paths = [row.local_path for row in rows if row.local_path is not None]
-    boundary = MediaBoundary.from_settings(settings)
     present = await asyncio.to_thread(_paths_present, paths, boundary)
 
+    is_movie = (show.content_type or show.media_type) == "movie"
     marked_missing = 0
     restored = 0
     for row, exists in zip(rows, present, strict=True):
@@ -105,7 +157,7 @@ async def reconcile_local_file_existence(
             row.status = FileStatus.MISSING
             marked_missing += 1
         elif exists and row.status == FileStatus.MISSING:
-            row.status = FileStatus.MATCHED if row.episode_id is not None else FileStatus.UNMATCHED
+            row.status = _restored_status(row, is_movie=is_movie, boundary=boundary)
             restored += 1
 
     if marked_missing or restored:

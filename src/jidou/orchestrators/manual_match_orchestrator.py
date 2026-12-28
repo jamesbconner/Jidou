@@ -23,6 +23,7 @@ from jidou.orchestrators._show_provisioning import (
 from jidou.orchestrators.tmdb_orchestrator import TMDBOrchestrator
 from jidou.schemas.file_schema import FileMatchRequest
 from jidou.services.alias_handling import add_alias, sanitize_alias
+from jidou.services.duplicate_files import set_duplicate_flag
 from jidou.services.episode_lookup import resolve_episode
 from jidou.services.episode_tracking import (
     clear_if_unreferenced,
@@ -392,6 +393,7 @@ class ManualMatchOrchestrator:
             return
         # Also backfills a missing season, which enables Season NN routing.
         link_file_to_episode(file, ep)
+        await set_duplicate_flag(self.session, file, ep.id)
         # Only dismiss the orphan once an episode is confirmed; keeping it
         # otherwise preserves DQ visibility until the link is made.
         await dismiss_orphans_for_file(self.session, file.id)
@@ -415,7 +417,8 @@ class ManualMatchOrchestrator:
         old_episode_id: int | None = file.episode_id
 
         file.show_id = show.id
-        file.episode_id = None  # cleared here; route task resolves and writes new ep
+        file.episode_id = None  # written again below once the episode is found
+        file.duplicate_of_file_id = None
         file.matched_by = MatchedBy.MANUAL
         file.status = FileStatus.MATCHED
         file.error_message = None

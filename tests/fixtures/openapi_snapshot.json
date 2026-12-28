@@ -3929,6 +3929,12 @@
             "title": "Path",
             "type": "string"
           },
+          "replaces_missing": {
+            "default": false,
+            "description": "The proposed episode is tracked only by files that are gone, so linking this one needs no replace flag",
+            "title": "Replaces Missing",
+            "type": "boolean"
+          },
           "season": {
             "anyOf": [
               {

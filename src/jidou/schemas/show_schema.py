@@ -291,6 +291,13 @@ class ScannedFileMatch(BaseModel):
         default=False,
         description="Changed by hand and has no episode, so it should not be confirmed in bulk",
     )
+    replaces_missing: bool = Field(
+        default=False,
+        description=(
+            "The proposed episode is tracked only by files that are gone, so linking "
+            "this one needs no replace flag"
+        ),
+    )
     season: int | None = None
     episode_number: int | None = None
     episode: EpisodeBrief | None = Field(
