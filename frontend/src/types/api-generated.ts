@@ -1240,16 +1240,15 @@ export interface paths {
          * Link Episode File
          * @description Manually link an on-disk file path to an episode.
          *
-         *     For files that already sit at their final library location but were never
-         *     downloaded or path-imported by Jidou, so no ``DownloadedFile`` row exists
-         *     yet. Creates a display-only, already-ROUTED record using the same
-         *     ``synthetic-import://`` convention as bulk path-import, and marks the
-         *     episode tracked with ``tracked_source="import"`` — this keeps it in the
-         *     ``assign-import`` reassignment pool and existing "Imported" UI treatment
-         *     rather than introducing a third tracking source.
+         *     For files somewhere inside the show's folder. The file is moved into the
+         *     episode's season folder (never over another file); if the original cannot be
+         *     deleted the link is still made and the leftover is logged. A file that
+         *     already backs another episode is not moved.
          *
-         *     To link a file Jidou already knows about (an ``unmatched`` DownloadedFile
-         *     row), use ``PATCH /api/files/{file_id}`` instead.
+         *     A file Jidou already has an unlinked row for keeps that row, tracked with
+         *     ``tracked_source="match"``. Otherwise a display-only, already-ROUTED record
+         *     is created using the same ``synthetic-import://`` convention as bulk
+         *     path-import, tracked with ``tracked_source="import"``.
          *
          *     Args:
          *         show_id: Database primary key of the show.
@@ -1270,13 +1269,14 @@ export interface paths {
          *         db_session: DB session (injected).
          *
          *     Returns:
-         *         The created (or pre-existing) ``DownloadedFile`` record.
+         *         The created, reused, or pre-existing ``DownloadedFile`` record.
          *
          *     Raises:
          *         HTTPException: 404 if the show or episode is not found.
          *         HTTPException: 422 if the show has no local path configured, *path* is
          *             outside it, the episode is already tracked and *replace* is False,
-         *             or *path* does not point to an existing file.
+         *             *path* does not point to an existing file, the file belongs to
+         *             another show or is being processed, or it could not be moved.
          */
         post: operations["link_episode_file_api_shows__show_id__episodes__episode_id__link_file_post"];
         delete?: never;
@@ -1316,19 +1316,19 @@ export interface paths {
          *     nothing is written until a proposal is confirmed via
          *     ``link-file``.
          *
-         *     Files whose path matches an already-recorded ``DownloadedFile`` for this
-         *     show (a prior import or download — compared via
-         *     :func:`~jidou.services.path_parser.path_comparison_key`, since a prior
-         *     bulk-import path string and this scan's live-filesystem path string can
-         *     differ in format while referring to the same file) are skipped entirely.
+         *     A file is skipped only when its ``DownloadedFile`` row links an episode, is
+         *     ignored, or is still being processed. A known file with no episode is
+         *     returned with ``file_id`` set, so ``link-file`` can reuse its row. Paths are
+         *     matched by :class:`~jidou.services.file_path_lookup.PathIndex`.
+         *
          *     Everything else is returned with a status:
          *
          *     - ``matched``: proposed episode is untracked and not claimed by an
          *       earlier row in this same scan; ready to confirm via
          *       ``POST /shows/{show_id}/episodes/{episode_id}/link-file``.
          *     - ``unmatched``: no episode could be resolved.
-         *     - ``conflict``: the proposed episode is already tracked by a different
-         *       file, or was already claimed by an earlier row in this scan (e.g. a
+         *     - ``conflict``: the proposed episode is already tracked or linked by a
+         *       different file, or was already claimed by an earlier row in this scan (e.g. a
          *       duplicate file) — confirming needs either picking a different episode,
          *       or passing ``replace=true`` to ``link-file`` to unlink whatever
          *       currently tracks the proposed episode first.
@@ -5049,6 +5049,11 @@ export interface components {
             path: string;
             /** Filename */
             filename: string;
+            /**
+             * File Id
+             * @description The existing file record for this path when it has no episode, else null
+             */
+            file_id?: number | null;
             /** Season */
             season?: number | null;
             /** Episode Number */

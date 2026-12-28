@@ -16,7 +16,7 @@ from jidou.models.downloaded_file import FileStatus
 from jidou.orchestrators.route_orchestrator import (
     RouteOrchestrator,
     RouteOutcome,
-    _unique_destination,
+    unique_destination,
 )
 from jidou.schemas.file_schema import FileMatchRequest, VerifyPathsRequest
 from jidou.schemas.show_schema import LinkFileRequest, LinkMovieFileRequest, ShowCreate, ShowPaths
@@ -290,7 +290,7 @@ def test_collision_name_skips_a_dangling_link(folders: dict[str, Path]) -> None:
     _link_dir(season / "ep.1.mkv", gone)
     gone.rmdir()
 
-    unique = _unique_destination(season / "ep.mkv", str(folders["staging"] / "ep.mkv"))
+    unique = unique_destination(season / "ep.mkv", str(folders["staging"] / "ep.mkv"))
 
     assert unique.name == "ep.2.mkv"
 

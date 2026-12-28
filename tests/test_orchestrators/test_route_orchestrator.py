@@ -11,8 +11,8 @@ from jidou.orchestrators._events import EventSink
 from jidou.orchestrators.route_orchestrator import (
     RouteOrchestrator,
     RouteOutcome,
-    _final_path_for,
-    _unique_destination,
+    final_path_for,
+    unique_destination,
 )
 from jidou.services.media_boundary import MediaBoundary
 
@@ -21,42 +21,42 @@ pytestmark = pytest.mark.usefixtures("any_media_folder")
 _BOUNDARY = MediaBoundary(library_roots=(), staging_root="")
 
 # ---------------------------------------------------------------------------
-# _final_path_for unit tests
+# final_path_for unit tests
 # ---------------------------------------------------------------------------
 
 
 def test_final_path_tv_creates_season_subdir() -> None:
     """TV file lands in Season NN subdirectory."""
-    path = _final_path_for("/media/tv/Show", season=2, filename="ep.mkv")
+    path = final_path_for("/media/tv/Show", season=2, filename="ep.mkv")
     assert path == Path("/media/tv/Show/Season 02/ep.mkv")
 
 
 def test_final_path_tv_season_zero_pads() -> None:
     """Season number is zero-padded to two digits."""
-    path = _final_path_for("/media/tv/Show", season=1, filename="ep.mkv")
+    path = final_path_for("/media/tv/Show", season=1, filename="ep.mkv")
     assert path.parts[-2] == "Season 01" and path.name == "ep.mkv"
 
 
 def test_final_path_movie_lands_in_show_root() -> None:
     """Movie (is_movie=True) skips the season subdirectory."""
-    path = _final_path_for("/media/movies/Film", season=None, filename="film.mkv", is_movie=True)
+    path = final_path_for("/media/movies/Film", season=None, filename="film.mkv", is_movie=True)
     assert path == Path("/media/movies/Film/film.mkv")
 
 
 def test_final_path_no_season_lands_in_show_root() -> None:
     """File with season=None (not a movie) lands directly under show root."""
-    path = _final_path_for("/media/tv/Show", season=None, filename="special.mkv")
+    path = final_path_for("/media/tv/Show", season=None, filename="special.mkv")
     assert path == Path("/media/tv/Show/special.mkv")
 
 
 def test_final_path_movie_with_season_still_uses_root() -> None:
     """is_movie=True takes precedence — season param is ignored."""
-    path = _final_path_for("/media/movies/Film", season=1, filename="film.mkv", is_movie=True)
+    path = final_path_for("/media/movies/Film", season=1, filename="film.mkv", is_movie=True)
     assert path == Path("/media/movies/Film/film.mkv")
 
 
 # ---------------------------------------------------------------------------
-# _season_dir_name — existing "Season #" convention detection
+# season_dir_name — existing "Season #" convention detection
 # ---------------------------------------------------------------------------
 
 
@@ -64,14 +64,14 @@ def test_season_dir_defaults_to_padded_for_new_show(tmp_path: Path) -> None:
     """A show directory with no season subdirectories yet defaults to zero-padded."""
     show_dir = tmp_path / "Show"
     show_dir.mkdir()
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 03" / "ep.mkv"
 
 
 def test_season_dir_defaults_to_padded_when_show_dir_missing(tmp_path: Path) -> None:
     """A show directory that doesn't exist on disk yet still defaults to zero-padded."""
     show_dir = tmp_path / "NotYetCreated"
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 03" / "ep.mkv"
 
 
@@ -79,7 +79,7 @@ def test_season_dir_reuses_existing_unpadded_directory_for_same_season(tmp_path:
     """A file for a season already routed as 'Season #' lands in that same directory."""
     show_dir = tmp_path / "Show"
     (show_dir / "Season 3").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 3" / "ep.mkv"
 
 
@@ -87,7 +87,7 @@ def test_season_dir_reuses_existing_padded_directory_for_same_season(tmp_path: P
     """A file for a season already routed as 'Season ##' lands in that same directory."""
     show_dir = tmp_path / "Show"
     (show_dir / "Season 03").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 03" / "ep.mkv"
 
 
@@ -96,7 +96,7 @@ def test_season_dir_infers_unpadded_convention_from_sibling_seasons(tmp_path: Pa
     show_dir = tmp_path / "Show"
     (show_dir / "Season 1").mkdir(parents=True)
     (show_dir / "Season 2").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 3" / "ep.mkv"
 
 
@@ -105,7 +105,7 @@ def test_season_dir_infers_padded_convention_from_sibling_seasons(tmp_path: Path
     show_dir = tmp_path / "Show"
     (show_dir / "Season 01").mkdir(parents=True)
     (show_dir / "Season 02").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 03" / "ep.mkv"
 
 
@@ -114,7 +114,7 @@ def test_season_dir_defaults_to_padded_on_mixed_sibling_conventions(tmp_path: Pa
     show_dir = tmp_path / "Show"
     (show_dir / "Season 1").mkdir(parents=True)
     (show_dir / "Season 02").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 03" / "ep.mkv"
 
 
@@ -123,7 +123,7 @@ def test_season_dir_double_digit_siblings_are_uninformative(tmp_path: Path) -> N
     show_dir = tmp_path / "Show"
     (show_dir / "Season 10").mkdir(parents=True)
     (show_dir / "Season 11").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=3, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=3, filename="ep.mkv")
     assert path == show_dir / "Season 03" / "ep.mkv"
 
 
@@ -132,7 +132,7 @@ def test_season_dir_ignores_non_season_directories(tmp_path: Path) -> None:
     show_dir = tmp_path / "Show"
     (show_dir / "Season 1").mkdir(parents=True)
     (show_dir / "Extras").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=2, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=2, filename="ep.mkv")
     assert path == show_dir / "Season 2" / "ep.mkv"
 
 
@@ -140,7 +140,7 @@ def test_season_dir_ten_and_above_ignores_padding_ambiguity(tmp_path: Path) -> N
     """Season 10+ has only one possible spelling, so the unpadded convention doesn't apply."""
     show_dir = tmp_path / "Show"
     (show_dir / "Season 1").mkdir(parents=True)
-    path = _final_path_for(str(show_dir), season=10, filename="ep.mkv")
+    path = final_path_for(str(show_dir), season=10, filename="ep.mkv")
     assert path == show_dir / "Season 10" / "ep.mkv"
 
 
@@ -1120,7 +1120,7 @@ async def test_characterize_progress_and_events_interleave_in_order(tmp_path: Pa
 
 
 # ---------------------------------------------------------------------------
-# _unique_destination / _route_one
+# unique_destination / _route_one
 # ---------------------------------------------------------------------------
 
 
@@ -1130,7 +1130,7 @@ def test_unique_destination_appends_counter(tmp_path: Path) -> None:
     dest.write_bytes(b"x")
     (tmp_path / "a.1.mkv").write_bytes(b"x")
 
-    assert _unique_destination(dest, "/staging/a.mkv") == tmp_path / "a.2.mkv"
+    assert unique_destination(dest, "/staging/a.mkv") == tmp_path / "a.2.mkv"
 
 
 def test_unique_destination_unchanged_when_current_path_is_dest(tmp_path: Path) -> None:
@@ -1138,14 +1138,14 @@ def test_unique_destination_unchanged_when_current_path_is_dest(tmp_path: Path) 
     dest = tmp_path / "a.mkv"
     dest.write_bytes(b"x")
 
-    assert _unique_destination(dest, str(dest)) == dest
+    assert unique_destination(dest, str(dest)) == dest
 
 
 def test_unique_destination_unchanged_when_free(tmp_path: Path) -> None:
     """A free destination is returned untouched."""
     dest = tmp_path / "a.mkv"
 
-    assert _unique_destination(dest, None) == dest
+    assert unique_destination(dest, None) == dest
 
 
 @pytest.mark.asyncio

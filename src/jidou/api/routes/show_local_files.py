@@ -14,12 +14,14 @@ from jidou.api.file_read_query import reload_file_read
 from jidou.api.lookups import get_show_or_404, require_library_folder
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.orchestrators.episode_link_orchestrator import BUSY_STATUSES
 from jidou.schemas.file_schema import EpisodeBrief, FileRead
 from jidou.schemas.show_schema import (
     LinkMovieFileRequest,
     ScannedFileMatch,
 )
 from jidou.services.episode_file_matching import match_entry_to_episode
+from jidou.services.file_path_lookup import PathIndex
 from jidou.services.file_reconciliation import reconcile_local_file_existence
 from jidou.services.llm_service import LLMService
 from jidou.services.path_containment import is_within_directory
@@ -30,6 +32,8 @@ from jidou.services.synthetic_file import create_synthetic_import_file, syntheti
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/shows", tags=["shows"])
+
+_HIDDEN_STATUSES = BUSY_STATUSES | {FileStatus.IGNORED}
 
 
 @router.post(
@@ -61,19 +65,19 @@ async def scan_show_local_files(
     nothing is written until a proposal is confirmed via
     ``link-file``.
 
-    Files whose path matches an already-recorded ``DownloadedFile`` for this
-    show (a prior import or download — compared via
-    :func:`~jidou.services.path_parser.path_comparison_key`, since a prior
-    bulk-import path string and this scan's live-filesystem path string can
-    differ in format while referring to the same file) are skipped entirely.
+    A file is skipped only when its ``DownloadedFile`` row links an episode, is
+    ignored, or is still being processed. A known file with no episode is
+    returned with ``file_id`` set, so ``link-file`` can reuse its row. Paths are
+    matched by :class:`~jidou.services.file_path_lookup.PathIndex`.
+
     Everything else is returned with a status:
 
     - ``matched``: proposed episode is untracked and not claimed by an
       earlier row in this same scan; ready to confirm via
       ``POST /shows/{show_id}/episodes/{episode_id}/link-file``.
     - ``unmatched``: no episode could be resolved.
-    - ``conflict``: the proposed episode is already tracked by a different
-      file, or was already claimed by an earlier row in this scan (e.g. a
+    - ``conflict``: the proposed episode is already tracked or linked by a
+      different file, or was already claimed by an earlier row in this scan (e.g. a
       duplicate file) — confirming needs either picking a different episode,
       or passing ``replace=true`` to ``link-file`` to unlink whatever
       currently tracks the proposed episode first.
@@ -104,20 +108,17 @@ async def scan_show_local_files(
         scan_show_directory, show.local_path, is_allowed=boundary.in_library_path
     )
 
-    existing_paths_stmt = select(DownloadedFile.local_path).where(DownloadedFile.show_id == show_id)
-    existing_keys = {
-        path_comparison_key(p)
-        for (p,) in (await db_session.execute(existing_paths_stmt)).all()
-        if p
-    }
+    rows_stmt = select(DownloadedFile).where(DownloadedFile.show_id == show_id)
+    rows = list((await db_session.execute(rows_stmt)).scalars().all())
+    known = PathIndex(rows, show_id)
 
     results: list[ScannedFileMatch] = []
-    # Tracks episodes already claimed by an earlier row in this same scan, so
-    # two files resolving to the same untracked episode (e.g. a duplicate)
-    # are never both reported "matched" — only the first (by sort order).
-    claimed_episode_ids: set[int] = set()
+    # Episodes already claimed: by a file row, or by an earlier row in this same
+    # scan, so two files are never both "matched" to one episode.
+    claimed_episode_ids = {row.episode_id for row in rows if row.episode_id is not None}
     for entry in entries:
-        if path_comparison_key(entry.raw_path) in existing_keys:
+        matches = known.matching(entry.raw_path)
+        if any(row.episode_id is not None or row.status in _HIDDEN_STATUSES for row in matches):
             continue
 
         ep, season, episode_number = await match_entry_to_episode(
@@ -140,6 +141,7 @@ async def scan_show_local_files(
                 # `path` above which stays byte-exact for the confirm/link
                 # round trip — see path_transport.py.
                 filename=Path(decode_path_bytes_for_display(entry.raw_path)).name,
+                file_id=matches[0].id if matches else None,
                 season=season,
                 episode_number=episode_number,
                 episode=EpisodeBrief.model_validate(ep) if ep is not None else None,

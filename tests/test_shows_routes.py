@@ -3930,12 +3930,14 @@ def test_link_file_creates_synthetic_file_and_tracks_episode(tmp_path: Path) -> 
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
+        rows_result = MagicMock()
+        rows_result.scalars.return_value.all.return_value = []
         dedup_result = MagicMock()
         dedup_result.scalar_one_or_none.return_value = None
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, dedup_result, refetch_result]
+            side_effect=[show_result, ep_result, rows_result, dedup_result, refetch_result]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -3955,7 +3957,10 @@ def test_link_file_creates_synthetic_file_and_tracks_episode(tmp_path: Path) -> 
         assert response.status_code == 200
         assert ep.file_tracked is True
         assert ep.tracked_source == "import"
-        assert ep.tracked_filename == raw_path
+        # The file was outside its season folder, so it is moved there first.
+        assert ep.tracked_filename == str(tmp_path / "Season 01" / "ep01.mkv")
+        assert Path(ep.tracked_filename).is_file()
+        assert not real_file.exists()
         assert response.json()["id"] == linked.id
         # Regression test (issue #424): without these, a later rematch's
         # Phase 3 orphan-relink pass can never find this row.
@@ -4008,12 +4013,14 @@ def test_link_file_with_percent_encoded_non_utf8_path(tmp_path: Path) -> None:
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
+        rows_result = MagicMock()
+        rows_result.scalars.return_value.all.return_value = []
         dedup_result = MagicMock()
         dedup_result.scalar_one_or_none.return_value = None
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, dedup_result, refetch_result]
+            side_effect=[show_result, ep_result, rows_result, dedup_result, refetch_result]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -4032,8 +4039,11 @@ def test_link_file_with_percent_encoded_non_utf8_path(tmp_path: Path) -> None:
         assert response.status_code == 200
         assert ep.file_tracked is True
         # Stored form stays encoded — always JSON/DB-safe, and deterministic
-        # so a later scan's dedup check compares like-for-like.
-        assert ep.tracked_filename == encoded_path
+        # so a later scan's dedup check compares like-for-like. The file was
+        # moved into its season folder, byte-for-byte name intact.
+        moved = os.path.join(os.fsencode(str(tmp_path)), b"Season 01", bad_name)
+        assert ep.tracked_filename == encode_path_bytes(os.fsdecode(moved))
+        assert os.path.isfile(moved)
     finally:
         app.dependency_overrides.clear()
 
@@ -4071,12 +4081,21 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
         ep_result.scalar_one_or_none.return_value = ep
         backing_result = MagicMock()
         backing_result.scalars.return_value.all.return_value = [old_file]
+        rows_result = MagicMock()
+        rows_result.scalars.return_value.all.return_value = []
         dedup_result = MagicMock()
         dedup_result.scalar_one_or_none.return_value = None
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, backing_result, dedup_result, refetch_result]
+            side_effect=[
+                show_result,
+                ep_result,
+                backing_result,
+                rows_result,
+                dedup_result,
+                refetch_result,
+            ]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -4098,7 +4117,7 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
         assert old_file.status == FileStatus.UNMATCHED
         assert ep.file_tracked is True
         assert ep.tracked_source == "import"
-        assert ep.tracked_filename == raw_path
+        assert ep.tracked_filename == str(tmp_path / "Season 01" / real_file.name)
     finally:
         app.dependency_overrides.clear()
 
@@ -5037,6 +5056,17 @@ def test_scan_show_local_files_returns_422_when_no_local_path() -> None:
         app.dependency_overrides.clear()
 
 
+def _linked_row(local_path: str) -> MagicMock:
+    """A synthetic-import row already linking *local_path* to an episode."""
+    row = MagicMock()
+    row.id = 5
+    row.show_id = 1
+    row.episode_id = 10
+    row.local_path = local_path
+    row.remote_path = f"synthetic-import://{local_path}"
+    return row
+
+
 def test_scan_show_local_files_skips_already_imported_paths(tmp_path: Path) -> None:
     """A file whose exact path is already recorded on a DownloadedFile is omitted."""
     from jidou.api.dependencies import get_llm_service
@@ -5052,7 +5082,7 @@ def test_scan_show_local_files_skips_already_imported_paths(tmp_path: Path) -> N
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
-        existing_result.all.return_value = [(str(real_file),)]
+        existing_result.scalars.return_value.all.return_value = [_linked_row(str(real_file))]
         reconcile_result = MagicMock()
         reconcile_result.scalars.return_value.all.return_value = []
         session.execute = AsyncMock(side_effect=[show_result, reconcile_result, existing_result])
@@ -5272,7 +5302,9 @@ def test_scan_show_local_files_skips_already_imported_path_across_styles(
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
-        existing_result.all.return_value = [(windows_style_existing,)]
+        existing_result.scalars.return_value.all.return_value = [
+            _linked_row(windows_style_existing)
+        ]
         reconcile_result = MagicMock()
         reconcile_result.scalars.return_value.all.return_value = []
         session.execute = AsyncMock(side_effect=[show_result, reconcile_result, existing_result])
@@ -5324,7 +5356,7 @@ def test_scan_show_local_files_skips_already_imported_path_with_literal_percent(
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
-        existing_result.all.return_value = [(existing_local_path,)]
+        existing_result.scalars.return_value.all.return_value = [_linked_row(existing_local_path)]
         reconcile_result = MagicMock()
         reconcile_result.scalars.return_value.all.return_value = []
         session.execute = AsyncMock(side_effect=[show_result, reconcile_result, existing_result])

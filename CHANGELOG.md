@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.4] — 2026-12-27
+
+Hotfix: files left unmatched in a season folder can be found and linked.
+
+### Fixed
+- **Scan Local Files** hid any file Jidou already had a record of, even one linked to no episode, so a cleared or unmatched file could not be re-linked. Such files are now listed.
+- **Scan Local Files** did not recognise recorded files with a `%` in their name.
+- Linking a file whose placeholder record had lost its episode left the record unlinked.
+
+### Changed
+- Linking a file to an episode (Scan Local Files or **Match File**) now moves it into the season folder. If the original cannot be deleted, the link is kept and a warning is logged.
+- `scan-local-files` entries include `file_id`.
+
 ## [0.5.3] — 2026-12-27
 
 Hotfix: the frontend Docker image builds again.

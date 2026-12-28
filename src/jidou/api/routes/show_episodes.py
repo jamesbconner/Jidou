@@ -12,6 +12,10 @@ from jidou.api.lookups import get_or_404, get_show_or_404, require_library_folde
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus
 from jidou.models.episode import Episode
+from jidou.orchestrators.episode_link_orchestrator import (
+    EpisodeLinkError,
+    EpisodeLinkOrchestrator,
+)
 from jidou.schemas.episode_schema import BackingFile, BulkWatchedRequest, EpisodeList
 from jidou.schemas.file_schema import FileRead
 from jidou.schemas.show_schema import (
@@ -24,7 +28,6 @@ from jidou.services.path_containment import is_within_directory
 from jidou.services.path_transport import decode_path_bytes, decode_path_bytes_for_display
 from jidou.services.synthetic_file import (
     SYNTHETIC_IMPORT_SCHEME,
-    create_synthetic_import_file,
     is_synthetic_remote_path,
     synthetic_remote_path,
 )
@@ -529,16 +532,15 @@ async def link_episode_file(
 ) -> DownloadedFile:
     """Manually link an on-disk file path to an episode.
 
-    For files that already sit at their final library location but were never
-    downloaded or path-imported by Jidou, so no ``DownloadedFile`` row exists
-    yet. Creates a display-only, already-ROUTED record using the same
-    ``synthetic-import://`` convention as bulk path-import, and marks the
-    episode tracked with ``tracked_source="import"`` — this keeps it in the
-    ``assign-import`` reassignment pool and existing "Imported" UI treatment
-    rather than introducing a third tracking source.
+    For files somewhere inside the show's folder. The file is moved into the
+    episode's season folder (never over another file); if the original cannot be
+    deleted the link is still made and the leftover is logged. A file that
+    already backs another episode is not moved.
 
-    To link a file Jidou already knows about (an ``unmatched`` DownloadedFile
-    row), use ``PATCH /api/files/{file_id}`` instead.
+    A file Jidou already has an unlinked row for keeps that row, tracked with
+    ``tracked_source="match"``. Otherwise a display-only, already-ROUTED record
+    is created using the same ``synthetic-import://`` convention as bulk
+    path-import, tracked with ``tracked_source="import"``.
 
     Args:
         show_id: Database primary key of the show.
@@ -559,13 +561,14 @@ async def link_episode_file(
         db_session: DB session (injected).
 
     Returns:
-        The created (or pre-existing) ``DownloadedFile`` record.
+        The created, reused, or pre-existing ``DownloadedFile`` record.
 
     Raises:
         HTTPException: 404 if the show or episode is not found.
         HTTPException: 422 if the show has no local path configured, *path* is
             outside it, the episode is already tracked and *replace* is False,
-            or *path* does not point to an existing file.
+            *path* does not point to an existing file, the file belongs to
+            another show or is being processed, or it could not be moved.
     """
     show = await get_show_or_404(db_session, show_id)
 
@@ -589,8 +592,11 @@ async def link_episode_file(
     # elsewhere on the host. The detail deliberately doesn't echo the path.
     if not show.local_path:
         raise HTTPException(status_code=422, detail="Show has no local path configured")
-    require_library_folder(show.local_path)
-    if not is_within_directory(decode_path_bytes(payload.path), show.local_path):
+    boundary = require_library_folder(show.local_path)
+    requested = decode_path_bytes(payload.path)
+    # ".." is refused because it means one file when symlinks are followed and
+    # another when the text is tidied, which later lookups do.
+    if ".." in Path(requested).parts or not is_within_directory(requested, show.local_path):
         raise HTTPException(status_code=422, detail="Path must be inside the show's local path")
 
     if ep.file_tracked:
@@ -615,22 +621,14 @@ async def link_episode_file(
             detail=f"No file exists at path: {decode_path_bytes_for_display(payload.path)}",
         )
 
-    mark_episode_tracked(ep, payload.path, "import")
-    await create_synthetic_import_file(
-        db_session,
-        show_id,
-        episode_id,
-        payload.path,
-        parsed_season=ep.season_number,
-        parsed_episode=ep.episode_number,
-    )
+    linker = EpisodeLinkOrchestrator(db_session, boundary)
+    try:
+        remote_path = await linker.link(show, ep, payload.path)
+    except EpisodeLinkError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     await db_session.commit()
 
-    remote_path = synthetic_remote_path(payload.path)
     refreshed = await reload_file_read(db_session, DownloadedFile.remote_path == remote_path)
-    logger.info(
-        "Linked file path=%r to episode id=%d (show id=%d)", payload.path, episode_id, show_id
-    )
     return refreshed
 
 
