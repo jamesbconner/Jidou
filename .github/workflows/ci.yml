@@ -81,6 +81,50 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
+  # ---------- Tests that need a real PostgreSQL ----------
+  # The tests/test_*_pg.py files skip themselves unless JIDOU_TEST_PG_URL names a
+  # migrated, throwaway database, so the matrix job above never runs them.
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: jidou
+          POSTGRES_PASSWORD: jidou
+          POSTGRES_DB: jidou_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jidou -d jidou_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://jidou:jidou@localhost:5432/jidou_test
+      JIDOU_TEST_PG_URL: postgresql+asyncpg://jidou:jidou@localhost:5432/jidou_test
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          version: "0.14.0"
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Migrate the database
+        run: uv run alembic upgrade head
+
+      - name: Run PostgreSQL tests
+        run: uv run pytest tests/test_*_pg.py --no-cov -v
+
   # ---------- Frontend ----------
   frontend:
     runs-on: ubuntu-latest
@@ -200,7 +244,7 @@ jobs:
   # ---------- Build wheel ----------
   build:
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [lint, test, postgres]
     steps:
       - uses: actions/checkout@v7
 
