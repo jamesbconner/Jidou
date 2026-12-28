@@ -130,7 +130,7 @@ function ActionsCell({
           Fix Show
         </button>
       )}
-      {f.show_id != null && ['matched', 'routed'].includes(f.status) && (
+      {f.show_id != null && ['unmatched', 'matched', 'routed'].includes(f.status) && (
         <button
           onClick={() => onFixEps(f)}
           className="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline"

@@ -192,6 +192,7 @@ exports[`Files characterization > inline episode picker lists seasons, marks tak
 </td>
 <td class="px-4 py-2 text-right whitespace-nowrap space-x-3">
 <button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Show</button>
+<button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Eps</button>
 </td>
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -396,6 +397,7 @@ exports[`Files characterization > inline show id editor: assign, clear, reject, 
 </td>
 <td class="px-4 py-2 text-right whitespace-nowrap space-x-3">
 <button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Show</button>
+<button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Eps</button>
 </td>
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -600,6 +602,7 @@ exports[`Files characterization > inline show id editor: assign, clear, reject, 
 </td>
 <td class="px-4 py-2 text-right whitespace-nowrap space-x-3">
 <button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Show</button>
+<button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Eps</button>
 </td>
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -922,6 +925,7 @@ exports[`Files characterization > mixed rows DOM and mount requests > dom 1`] = 
 </td>
 <td class="px-4 py-2 text-right whitespace-nowrap space-x-3">
 <button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Show</button>
+<button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Eps</button>
 </td>
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -1527,6 +1531,7 @@ exports[`Files characterization > row actions open their modals > resolve modal 
 </td>
 <td class="px-4 py-2 text-right whitespace-nowrap space-x-3">
 <button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Show</button>
+<button class="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline">Fix Eps</button>
 </td>
 </tr>
 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800">

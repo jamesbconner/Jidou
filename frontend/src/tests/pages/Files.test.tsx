@@ -379,3 +379,16 @@ describe('Files page — retry auto-match', () => {
     expect(await screen.findByText('File not found')).toBeInTheDocument()
   })
 })
+
+describe('Files page — held files', () => {
+  test('offers Fix Eps on an unmatched file that already has a show', async () => {
+    const rows = [
+      makeFile({ id: 1, status: 'unmatched', show_id: 3, error_message: 'No S02E03' }),
+      makeFile({ id: 2, status: 'unmatched', show_id: null }),
+    ]
+    vi.mocked(fetch).mockImplementation(async () => mockResponse(rows, 2))
+    render(<Files />, { wrapper: makeWrapper() })
+
+    expect(await screen.findAllByRole('button', { name: 'Fix Eps' })).toHaveLength(1)
+  })
+})

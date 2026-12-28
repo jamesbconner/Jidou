@@ -1,5 +1,6 @@
 """Tests for ManualMatchOrchestrator."""
 
+from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
@@ -94,6 +95,18 @@ def _payload(**kwargs: object) -> FileMatchRequest:
     return FileMatchRequest(**kwargs)  # type: ignore[arg-type]
 
 
+@pytest.fixture(autouse=True)
+def _nothing_new_on_refresh() -> Iterator[None]:
+    """Keep the on-miss episode refresh from syncing against these session doubles."""
+    refresher = MagicMock()
+    refresher.refresh_episodes = AsyncMock(return_value=False)
+    with patch(
+        "jidou.orchestrators.manual_match_orchestrator.TMDBEpisodeRefresher",
+        return_value=refresher,
+    ):
+        yield
+
+
 # ---------------------------------------------------------------------------
 # Reset path
 # ---------------------------------------------------------------------------
@@ -157,8 +170,11 @@ async def test_match_show_id_sets_matched_status() -> None:
     """A valid show_id transitions the file to MATCHED and extracts S/E via heuristic."""
     f = _make_file(parsed_season=None, parsed_episode=None)
     show = _make_show()
-    # show lookup, then episode-resolution lookup (no episode found in DB)
-    session = _make_session([_exec_result(scalar=show), _exec_result(scalar=None)])
+    # show lookup, episode-resolution lookup, orphan dismissal
+    episode = MagicMock(id=7, season_number=1)
+    session = _make_session(
+        [_exec_result(scalar=show), _exec_result(scalar=episode), _exec_result()]
+    )
 
     result = await ManualMatchOrchestrator(session, _tmdb_service()).match(
         f, _payload(show_id=show.id)
@@ -464,7 +480,8 @@ async def test_match_tmdb_id_creates_show_and_matches() -> None:
     session = _make_session(
         [
             _exec_result(scalar=None),  # tmdb_id lookup miss -> create
-            _exec_result(scalar=None),  # heuristic episode lookup miss -> orphan not dismissed
+            _exec_result(scalar=MagicMock(id=7, season_number=1)),  # heuristic episode lookup
+            _exec_result(),  # orphan dismissal
         ]
     )
     session.add = MagicMock(side_effect=_add)

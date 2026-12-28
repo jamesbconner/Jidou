@@ -127,7 +127,10 @@ async def scan_show_local_files(
         )
 
         cleared_by_user = any(
-            row.matched_by == MatchedBy.MANUAL and row.status == FileStatus.UNMATCHED
+            row.matched_by == MatchedBy.MANUAL
+            and row.status == FileStatus.UNMATCHED
+            # A file held for a missing episode says why; an unlinked one does not.
+            and row.error_message is None
             for row in matches
         )
 

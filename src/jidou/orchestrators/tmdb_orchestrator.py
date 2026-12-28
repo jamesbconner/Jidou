@@ -10,7 +10,7 @@ from typing import Any, Final, cast
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jidou.models.downloaded_file import DownloadedFile
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.orphan import OrphanedTrackingRecord
 from jidou.models.show import Show
@@ -203,6 +203,24 @@ def _update_last_air_date(show: Show, episodes: Iterable[Episode]) -> None:
     ]
     if aired_dates:
         show.last_air_date = max(aired_dates).isoformat()
+
+
+def _forget_numbering(file: DownloadedFile) -> None:
+    """Drop *file*'s episode link and numbers, which belong to the old episode list.
+
+    A file still waiting to be moved is held for the user; marking it decided by
+    hand stops Parse from re-reading the old numbering out of its name.
+
+    Args:
+        file: ``DownloadedFile`` ORM object to mutate in place.
+    """
+    file.episode_id = None
+    file.parsed_season = None
+    file.parsed_episode = None
+    if file.status == FileStatus.MATCHED:
+        file.status = FileStatus.UNMATCHED
+        file.matched_by = MatchedBy.MANUAL
+        file.error_message = "The show's episode group changed; pick the episode again."
 
 
 class TMDBOrchestrator:
@@ -515,63 +533,64 @@ class TMDBOrchestrator:
         )
 
     async def _orphan_tracked_episodes(self, show_id: int) -> tuple[int, int]:
-        """Persist every tracked or watched episode as an OrphanedTrackingRecord before a purge.
+        """Record every link about to be lost, and reset the show's files, before a purge.
 
-        Mirrors the "unrecoverable" branch of
-        ``ShowRematchOrchestrator._restore_tracking_and_relink``: a
-        DownloadedFile-backed match keeps its ``downloaded_file_id`` (so the
-        file, still on disk, can be manually relinked via the Data Quality
-        surface); a filename-only import (no DownloadedFile row) is recorded
-        without one. Also catches watched-only episodes (``watched=True`` but
-        ``file_tracked=False``) -- a plain ``file_tracked`` filter would drop
-        watch history for those with no record at all, since
-        ``OrphanedTrackingRecord`` has no separate "watched" flag; being
-        recorded (rather than silently vanishing) at least surfaces the loss
-        via the Data Quality surface even though watch state itself can't be
-        automatically restored on resolution.
+        One OrphanedTrackingRecord is written per linked file, so each can be
+        relinked from the Data Quality page. A tracked or watched episode with
+        no file (a filename-only import, or watch history, which the record
+        cannot restore but at least surfaces) gets one record of its own.
 
         Args:
-            show_id: DB primary key of the show whose tracked episodes are
-                about to be deleted.
+            show_id: DB primary key of the show whose episodes are about to be
+                deleted.
 
         Returns:
             ``(file_count, watched_only_count)`` -- kept separate (rather
             than one combined total) so callers don't tell the user "N files
             need rescanning" when some of those N never had a file at all.
         """
+        linked_ids = select(DownloadedFile.episode_id).where(DownloadedFile.episode_id.is_not(None))
         stmt = select(Episode).where(
             Episode.show_id == show_id,
-            (Episode.file_tracked.is_(True)) | (Episode.watched.is_(True)),
+            (Episode.file_tracked.is_(True))
+            | (Episode.watched.is_(True))
+            | (Episode.id.in_(linked_ids)),
         )
-        tracked = (await self.session.execute(stmt)).scalars().all()
-        if not tracked:
-            return 0, 0
+        episodes = (await self.session.execute(stmt)).scalars().all()
 
         file_stmt = select(DownloadedFile).where(
-            DownloadedFile.episode_id.in_([ep.id for ep in tracked])
+            (DownloadedFile.show_id == show_id)
+            | (DownloadedFile.episode_id.in_([ep.id for ep in episodes]))
         )
-        files_by_episode_id = {
-            f.episode_id: f for f in (await self.session.execute(file_stmt)).scalars().all()
-        }
+        files = (await self.session.execute(file_stmt)).scalars().all()
+        files_by_episode_id: dict[int, list[DownloadedFile]] = {}
+        for file in files:
+            if file.episode_id is not None:
+                files_by_episode_id.setdefault(file.episode_id, []).append(file)
 
         file_count = 0
         watched_only_count = 0
-        for ep in tracked:
-            backing_file = files_by_episode_id.get(ep.id)
-            if ep.file_tracked:
-                file_count += 1
+        for ep in episodes:
+            backing: list[DownloadedFile] = files_by_episode_id.get(ep.id, [])
+            if backing or ep.file_tracked:
+                file_count += len(backing) or 1
             else:
                 watched_only_count += 1
-            self.session.add(
-                OrphanedTrackingRecord(
-                    show_id=show_id,
-                    tracked_filename=ep.tracked_filename,
-                    tracked_source=ep.tracked_source or "match",
-                    old_season_number=ep.season_number,
-                    old_episode_number=ep.episode_number,
-                    downloaded_file_id=backing_file.id if backing_file else None,
+            sources: list[DownloadedFile | None] = [*backing] or [None]
+            for backing_file in sources:
+                self.session.add(
+                    OrphanedTrackingRecord(
+                        show_id=show_id,
+                        tracked_filename=ep.tracked_filename
+                        or (backing_file.original_filename if backing_file else None),
+                        tracked_source=ep.tracked_source or "match",
+                        old_season_number=ep.season_number,
+                        old_episode_number=ep.episode_number,
+                        downloaded_file_id=backing_file.id if backing_file else None,
+                    )
                 )
-            )
+        for file in files:
+            _forget_numbering(file)
         return file_count, watched_only_count
 
     async def sync_episode_group_map(self, show: Show) -> None:

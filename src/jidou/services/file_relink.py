@@ -14,6 +14,7 @@ from jidou.services.episode_tracking import (
     clear_if_unreferenced,
     dismiss_orphans_for_file,
     mark_episode_tracked,
+    queue_for_routing,
 )
 
 
@@ -101,6 +102,7 @@ async def relink_episode(
             mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
             file.parsed_season = ep.season_number
             file.parsed_episode = ep.episode_number
+            queue_for_routing(file, ep)
     # Clear the previous episode's tracking only when no other file still points to it.
     await clear_if_unreferenced(session, old_episode_id, new_episode_id)
 

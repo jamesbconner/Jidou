@@ -13,7 +13,7 @@ from jidou.models.episode import Episode
 from jidou.models.orphan import OrphanedTrackingRecord
 from jidou.models.show import Show
 from jidou.schemas.orphan_schema import OrphanRead, OrphanResolveRequest
-from jidou.services.episode_tracking import mark_episode_tracked
+from jidou.services.episode_tracking import mark_episode_tracked, queue_for_routing
 
 logger = logging.getLogger(__name__)
 
@@ -193,6 +193,7 @@ async def resolve_orphan(
         file.episode_id = payload.episode_id
         file.matched_by = MatchedBy.MANUAL
         mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
+        queue_for_routing(file, ep)
         logger.info(
             "Resolved download orphan id=%d → file id=%d episode id=%d",
             orphan_id,
