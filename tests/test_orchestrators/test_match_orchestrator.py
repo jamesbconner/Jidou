@@ -165,7 +165,11 @@ async def test_run_with_llm_and_matched_show():
     show_result.scalars.return_value.first.return_value = show
 
     ep_result = MagicMock()
-    ep_result.scalar_one_or_none.return_value = None
+    ep_result.scalar_one_or_none.return_value = MagicMock(id=1, season_number=1, episode_number=1)
+
+    no_duplicate = MagicMock()
+    no_duplicate.scalar_one_or_none.return_value = None
+    no_duplicate.scalars.return_value.first.return_value = None
 
     session = MagicMock()
     session.flush = AsyncMock()
@@ -174,8 +178,8 @@ async def test_run_with_llm_and_matched_show():
         side_effect=[
             file_result,
             show_result,  # alias check
-            show_result,  # title fallback
             ep_result,  # episode lookup
+            no_duplicate,
         ]
     )
 
@@ -451,12 +455,23 @@ async def test_run_llm_episode_zero_is_preserved_not_treated_as_absent(monkeypat
     show_result.scalars.return_value.first.return_value = show
 
     ep_result = MagicMock()
-    ep_result.scalar_one_or_none.return_value = None
+    ep_result.scalar_one_or_none.return_value = MagicMock(id=1, season_number=1, episode_number=0)
+
+    no_duplicate = MagicMock()
+    no_duplicate.scalar_one_or_none.return_value = None
+    no_duplicate.scalars.return_value.first.return_value = None
 
     session = MagicMock()
     session.flush = AsyncMock()
     session.commit = AsyncMock()
-    session.execute = AsyncMock(side_effect=[file_result, show_result, show_result, ep_result])
+    session.execute = AsyncMock(
+        side_effect=[
+            file_result,
+            show_result,  # alias check
+            ep_result,  # episode lookup
+            no_duplicate,
+        ]
+    )
 
     llm = MagicMock()
     llm.is_available.return_value = True
@@ -1294,7 +1309,7 @@ async def test_characterize_match_state_events_and_flush_order():
             AsyncMock(return_value=_parsed(season=None, crc32="ABCD1234")),
         ),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=ep)),
+        patch("jidou.services.episode_file_matching.resolve_episode", AsyncMock(return_value=ep)),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()) as dismiss,
     ):
         result = await ParseOrchestrator(session, llm=_llm()).run(on_event=on_event)
@@ -1402,7 +1417,10 @@ async def test_characterize_exception_marks_error_and_continues():
             AsyncMock(side_effect=[RuntimeError("boom"), _parsed()]),
         ),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=MagicMock(id=5, season_number=1))),
+        patch(
+            "jidou.services.episode_file_matching.resolve_episode",
+            AsyncMock(return_value=MagicMock(id=5, season_number=1)),
+        ),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
     ):
         result = await ParseOrchestrator(session, llm=_llm()).run(on_event=on_event)
@@ -1486,7 +1504,10 @@ async def test_characterize_heuristic_match_without_llm():
             AsyncMock(return_value=_parsed(confidence=0.1, llm_ok=False, content_type=None)),
         ),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=MagicMock(id=5, season_number=1))),
+        patch(
+            "jidou.services.episode_file_matching.resolve_episode",
+            AsyncMock(return_value=MagicMock(id=5, season_number=1)),
+        ),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
         patch(f"{_MOD}.llm_match_episode", AsyncMock()) as llm_ep,
     ):
@@ -1512,7 +1533,10 @@ async def test_matched_by_uses_run_level_llm_availability():
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=_parsed())),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=MagicMock(id=5, season_number=1))),
+        patch(
+            "jidou.services.episode_file_matching.resolve_episode",
+            AsyncMock(return_value=MagicMock(id=5, season_number=1)),
+        ),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
         patch(f"{_MOD}.llm_match_episode", AsyncMock(return_value=(None, None, None))),
     ):
@@ -1547,7 +1571,10 @@ async def test_characterize_flush_failure_counts_decided_outcome_and_failed(
     with (
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=parsed)),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show if found_show else None)),
-        patch(f"{_MOD}.resolve_episode", AsyncMock(return_value=MagicMock(id=5, season_number=1))),
+        patch(
+            "jidou.services.episode_file_matching.resolve_episode",
+            AsyncMock(return_value=MagicMock(id=5, season_number=1)),
+        ),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
     ):
         result = await ParseOrchestrator(session, llm=_llm()).run()
@@ -1572,7 +1599,10 @@ def _arc_run_patches(show, parsed, *, with_season=None, by_number=None):
         patch(f"{_MOD}.parse_filename", AsyncMock(return_value=parsed)),
         patch(f"{_MOD}.find_show_by_name", AsyncMock(return_value=show)),
         patch(f"{_MOD}.resolve_with_season", with_season or AsyncMock(return_value=None)),
-        patch(f"{_MOD}.resolve_episode", by_number or AsyncMock(return_value=None)),
+        patch(
+            "jidou.services.episode_file_matching.resolve_episode",
+            by_number or AsyncMock(return_value=None),
+        ),
         patch(f"{_MOD}.dismiss_orphans_for_file", AsyncMock()),
     )
 

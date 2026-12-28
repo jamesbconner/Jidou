@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.7] — 2026-12-28
+
+Hotfix: Parse reads the season folder, and looks episodes up the way Scan does.
+
+### Fixed
+- A downloaded file in a `Season 3` folder could be matched to a Season 1 episode when its filename named the show. Parse now takes the season from the filename, then a season name, then the folder.
+- Parse left a file unmatched when its season and episode only resolved as an absolute number.
+- Parse asked the LLM to choose an episode before refreshing a show's episode list. It now refreshes first.
+
 ## [0.5.6] — 2026-12-28
 
 Hotfix: a season named by a folder or filename is no longer silently swapped for another.

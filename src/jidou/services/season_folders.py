@@ -6,6 +6,7 @@ one from another season.
 """
 
 import re
+from collections.abc import Sequence
 
 from jidou.services.specials import SPECIALS_SEASON
 
@@ -35,6 +36,26 @@ def season_of_folder(name: str) -> int | None:
     if match is None:
         return None
     return int(match.group(1) or match.group(2))
+
+
+def season_of_folders(names: Sequence[str]) -> int | None:
+    """Return the season the season folders on a path name.
+
+    Args:
+        names: Folder names, ordered outermost to innermost.
+
+    Returns:
+        ``SPECIALS_SEASON`` when any of them is a specials folder, else the season
+        of the outermost season folder, else ``None``.
+
+    Examples:
+        >>> season_of_folders(["Season 2", "Specials"])
+        0
+    """
+    seasons = [s for name in names if (s := season_of_folder(name)) is not None]
+    if SPECIALS_SEASON in seasons:
+        return SPECIALS_SEASON
+    return seasons[0] if seasons else None
 
 
 def season_accepts(declared: int | None, found: int) -> bool:

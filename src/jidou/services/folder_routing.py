@@ -9,7 +9,7 @@ trying. It is pure: callers decide what a candidate may match.
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from jidou.services.season_folders import season_of_folder
+from jidou.services.season_folders import season_of_folder, season_of_folders
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +32,46 @@ class FolderCandidate:
 def _parts(path: str) -> list[str]:
     """Split a ``/``-separated path, dropping empty segments (doubled or trailing slashes)."""
     return [part for part in path.split("/") if part]
+
+
+def _below_root(remote_path: str, roots: Sequence[str]) -> tuple[list[str], list[str]] | None:
+    """Split the folders of *remote_path* into its scan root and what lies below it.
+
+    Args:
+        remote_path: Full SFTP path of the file, ending in its filename.
+        roots: Configured scan roots; the longest one above the file wins.
+
+    Returns:
+        ``(root_parts, folders_below_root)``, or ``None`` when no root contains the path.
+    """
+    folders = _parts(remote_path)[:-1]
+    best: list[str] | None = None
+    for root in roots:
+        root_parts = _parts(root)
+        if folders[: len(root_parts)] == root_parts and (
+            best is None or len(root_parts) > len(best)
+        ):
+            best = root_parts
+    return None if best is None else (best, folders[len(best) :])
+
+
+def folder_season(remote_path: str, roots: Sequence[str]) -> int | None:
+    """Return the season the folders between the scan root and the file name.
+
+    Args:
+        remote_path: Full SFTP path of the file, ending in its filename.
+        roots: Configured scan roots.
+
+    Returns:
+        The season, or ``None`` when no root contains the path or no folder below
+        it describes a season.
+
+    Examples:
+        >>> folder_season("/in/Show/Season 2/05.mkv", ["/in"])
+        2
+    """
+    split = _below_root(remote_path, roots)
+    return None if split is None else season_of_folders(split[1])
 
 
 def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate | None:
@@ -57,27 +97,20 @@ def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate 
         >>> folder_candidate("/in/Show/Season 2/05.mkv", ["/in"])
         FolderCandidate(name='Show', season=2, path='/in/Show')
     """
-    folders = _parts(remote_path)[:-1]
-    best: list[str] | None = None
-    for root in roots:
-        root_parts = _parts(root)
-        if folders[: len(root_parts)] == root_parts and (
-            best is None or len(root_parts) > len(best)
-        ):
-            best = root_parts
-    if best is None:
+    split = _below_root(remote_path, roots)
+    if split is None:
         return None
+    root_parts, below_root = split
 
     season: int | None = None
-    below_root = folders[len(best) :]
     for depth in range(len(below_root), 0, -1):
         name = below_root[depth - 1]
-        folder_season = season_of_folder(name)
-        if folder_season is None:
-            path = "/" + "/".join([*best, *below_root[:depth]])
+        season_here = season_of_folder(name)
+        if season_here is None:
+            path = "/" + "/".join([*root_parts, *below_root[:depth]])
             return FolderCandidate(name=name, season=season, path=path)
         # Season folders are skipped, and the nearest one gives the season.
-        season = folder_season if season is None else season
+        season = season_here if season is None else season
     return None
 
 

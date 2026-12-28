@@ -24,8 +24,7 @@ from jidou.services.file_filters import (
     is_valid_media_file,
 )
 from jidou.services.path_transport import encode_path_bytes
-from jidou.services.season_folders import season_of_folder
-from jidou.services.specials import SPECIALS_SEASON
+from jidou.services.season_folders import season_of_folder, season_of_folders
 
 # Every explicit-marker pattern below (SxxE, NxN, Episode, Ep, "- N", "N - Title")
 # takes 1-4 episode digits: long-running shows have passed episode 1,000 (D20).
@@ -182,17 +181,12 @@ def _detect_season_from_segments(segments: Sequence[str]) -> int | None:
     features can never drift apart on how a season directory is detected.
 
     Args:
-        segments: Path segments to search, ordered outermost to innermost —
-            a specials folder wins wherever it is, else the first match wins
-            (an outer season folder takes priority over one nested inside it).
+        segments: Path segments to search, ordered outermost to innermost.
 
     Returns:
-        The season number, or None if no segment matches.
+        The season :func:`~jidou.services.season_folders.season_of_folders` reads.
     """
-    seasons = [s for seg in segments if (s := season_of_folder(seg)) is not None]
-    if SPECIALS_SEASON in seasons:
-        return SPECIALS_SEASON
-    return seasons[0] if seasons else None
+    return season_of_folders(segments)
 
 
 def path_comparison_key(path_str: str, depth: int = 2) -> str:
