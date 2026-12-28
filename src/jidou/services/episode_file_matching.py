@@ -18,7 +18,7 @@ from jidou.services.episode_match_llm import llm_match_episode, llm_parse_episod
 from jidou.services.llm_service import LLMService
 from jidou.services.path_parser import ParsedPathEntry
 from jidou.services.path_transport import basename_any
-from jidou.services.season_folders import season_accepts
+from jidou.services.season_folders import may_read_as_absolute, season_accepts
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +160,7 @@ async def resolve_by_number(
     declared: int | None,
     filename: str,
     absolute: int | None = None,
+    try_absolute: bool = True,
     on_event: OnEvent | None = None,
 ) -> tuple[Episode, int | None, int] | None:
     """Look an episode up by its numbers: season, then episode groups, then absolute.
@@ -177,6 +178,7 @@ async def resolve_by_number(
             season is rejected (see :func:`season_accepts`).
         filename: File being matched, for the rejection report.
         absolute: Number to try as an absolute one; defaults to *episode*.
+        try_absolute: False to look up the season and its episode groups only.
         on_event: Optional async callback for progress/log reporting.
 
     Returns:
@@ -190,6 +192,8 @@ async def resolve_by_number(
 
     # The number may be a continuous absolute count (a show with every episode in
     # Season 01, or an ambiguous compact code).
+    if not try_absolute:
+        return None
     ep = await resolve_episode(session, show_id, None, episode if absolute is None else absolute)
     if ep is not None and await _in_declared_season(ep, declared, filename, on_event):
         return ep, season, episode
@@ -255,6 +259,7 @@ async def match_entry_to_episode(
     """
     season = entry.season
     episode = entry.episode
+    filename_season = entry.filename_season
     filename = basename_any(entry.raw_path)
 
     if episode is None:
@@ -263,7 +268,7 @@ async def match_entry_to_episode(
         # before the fallback so a title match that proposes no season still
         # reports the best season known so far.
         if season is None:
-            season = llm_season
+            season = filename_season = llm_season
         if llm_episode is None:
             # No number anywhere in the filename, and the LLM couldn't parse
             # one either — last resort: match by title against the show's
@@ -293,6 +298,7 @@ async def match_entry_to_episode(
         declared=declared,
         filename=filename,
         absolute=entry.absolute_candidate,
+        try_absolute=season is None or may_read_as_absolute(filename_season),
         on_event=on_event,
     )
     if hit is not None:

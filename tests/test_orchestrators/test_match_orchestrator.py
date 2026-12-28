@@ -417,12 +417,16 @@ async def test_run_llm_season_zero_is_preserved_not_treated_as_absent(monkeypatc
     show_result.scalars.return_value.first.return_value = show
 
     ep_result = MagicMock()
-    ep_result.scalar_one_or_none.return_value = None
+    ep_result.scalar_one_or_none.return_value = MagicMock(id=1, season_number=0, episode_number=1)
+
+    no_duplicate = MagicMock()
+    no_duplicate.scalar_one_or_none.return_value = None
+    no_duplicate.scalars.return_value.first.return_value = None
 
     session = MagicMock()
     session.flush = AsyncMock()
     session.commit = AsyncMock()
-    session.execute = AsyncMock(side_effect=[file_result, show_result, show_result, ep_result])
+    session.execute = AsyncMock(side_effect=[file_result, show_result, ep_result, no_duplicate])
 
     llm = MagicMock()
     llm.is_available.return_value = True
@@ -1300,6 +1304,7 @@ async def test_characterize_match_state_events_and_flush_order():
     ep = MagicMock()
     ep.id = 77
     ep.season_number = 2
+    ep.episode_number = 1
     session, log = _recording_parse_session([file])
     on_event = _recording_event(log)
 

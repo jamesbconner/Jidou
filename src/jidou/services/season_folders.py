@@ -58,6 +58,22 @@ def season_of_folders(names: Sequence[str]) -> int | None:
     return seasons[0] if seasons else None
 
 
+def may_read_as_absolute(filename_season: int | None) -> bool:
+    """Return True when a file's number may also be tried as an absolute one.
+
+    A filename stating season 2 or later numbers within that season: reading
+    ``S02E14`` as absolute episode 14 would link a not-yet-listed episode to an
+    old one.
+
+    Args:
+        filename_season: Season the filename states, or ``None``.
+
+    Returns:
+        Whether an absolute-number lookup is allowed.
+    """
+    return filename_season is None or filename_season <= 1
+
+
 def season_accepts(declared: int | None, found: int) -> bool:
     """Return True when an episode of season *found* may stand for season *declared*.
 

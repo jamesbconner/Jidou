@@ -247,6 +247,8 @@ class ParsedPathEntry:
             (``shows_only`` import mode's ``directories_only`` parsing) rather
             than a real episode file — see :func:`_parse_directory_line`.
         season_from_folder: True when ``season`` was named by a season folder.
+        filename_season: Season the filename itself states; ``None`` when it states
+            none or only a compact code suggests one.
     """
 
     raw_path: str
@@ -258,6 +260,7 @@ class ParsedPathEntry:
     absolute_candidate: int | None = None
     is_directory: bool = False
     season_from_folder: bool = False
+    filename_season: int | None = None
 
 
 def _as_pure_path(line: str) -> PurePath:
@@ -631,6 +634,7 @@ def _build_entry(
         is_absolute=season is None and episode is not None,
         absolute_candidate=absolute_candidate,
         season_from_folder=dir_season is not None,
+        filename_season=fn_season if absolute_candidate is None else None,
     )
 
 

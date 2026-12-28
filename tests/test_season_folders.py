@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from jidou.services.folder_routing import folder_season
 from jidou.services.library_layout import season_dir_name
 from jidou.services.path_parser import parse_line, scan_show_directory
 from jidou.services.season_folders import season_accepts, season_of_folder
@@ -100,3 +101,31 @@ def test_a_file_is_filed_into_the_folder_that_already_holds_its_season(
     (tmp_path / existing).mkdir()
 
     assert season_dir_name(tmp_path, season).lower() == existing.lower()
+
+
+@pytest.mark.parametrize(
+    ("path", "season"),
+    [
+        ("/mnt/s3/complete/Show - 05.mkv", None),
+        ("/in/S1/Show/Season 3/05.mkv", 3),
+        ("/in/Show/Season 2/Specials/05.mkv", 0),
+        ("/in/Show/Season 2/05.mkv", 2),
+    ],
+)
+def test_only_the_season_folders_next_to_a_download_count(path: str, season: int | None) -> None:
+    assert folder_season(path, ["/"]) == season
+
+
+@pytest.mark.parametrize(
+    ("name", "filename_season"),
+    [("Show.S03E09.mkv", 3), ("Show - 09.mkv", None), ("Show 309.mkv", None)],
+)
+def test_scan_records_the_season_the_filename_states(
+    tmp_path: Path, name: str, filename_season: int | None
+) -> None:
+    (tmp_path / "Season 3").mkdir()
+    (tmp_path / "Season 3" / name).write_bytes(b"video")
+
+    (entry,) = scan_show_directory(str(tmp_path))
+
+    assert entry.filename_season == filename_season

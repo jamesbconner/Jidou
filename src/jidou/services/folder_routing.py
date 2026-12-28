@@ -56,22 +56,33 @@ def _below_root(remote_path: str, roots: Sequence[str]) -> tuple[list[str], list
 
 
 def folder_season(remote_path: str, roots: Sequence[str]) -> int | None:
-    """Return the season the folders between the scan root and the file name.
+    """Return the season named by the season folders directly above the file.
+
+    Only the unbroken run of season folders next to the file counts: a directory
+    higher up that happens to look like one (a mount called ``s3``) says nothing
+    about the file.
 
     Args:
         remote_path: Full SFTP path of the file, ending in its filename.
         roots: Configured scan roots.
 
     Returns:
-        The season, or ``None`` when no root contains the path or no folder below
-        it describes a season.
+        The season, or ``None`` when no root contains the path or the file's own
+        folder does not describe a season.
 
     Examples:
         >>> folder_season("/in/Show/Season 2/05.mkv", ["/in"])
         2
     """
     split = _below_root(remote_path, roots)
-    return None if split is None else season_of_folders(split[1])
+    if split is None:
+        return None
+    run: list[str] = []
+    for name in reversed(split[1]):
+        if season_of_folder(name) is None:
+            break
+        run.insert(0, name)
+    return season_of_folders(run)
 
 
 def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate | None:
