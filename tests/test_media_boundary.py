@@ -276,6 +276,7 @@ async def test_reconciliation_leaves_rows_outside_the_boundary_alone(
     row = MagicMock(local_path=str(folders["outside"] / "gone.mkv"), status=FileStatus.ROUTED)
     session = _session()
     session.execute.return_value.scalars.return_value.all.return_value = [row]
+    session.get.return_value = MagicMock(local_path=str(folders["tv"]), content_type="tv")
 
     result = await reconcile_local_file_existence(session, 1)
 
@@ -322,6 +323,7 @@ async def test_reconciliation_checks_the_boundary_off_the_event_loop(
     row = MagicMock(local_path=str(folders["tv"] / "ep.mkv"), status=FileStatus.ROUTED)
     session = _session()
     session.execute.return_value.scalars.return_value.all.return_value = [row]
+    session.get.return_value = MagicMock(local_path=str(folders["tv"]), content_type="tv")
     threads: list[int] = []
 
     def _record(self: MediaBoundary, path: str) -> bool:

@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.9] — 2026-12-28
+
+Hotfix: missing files are handled safely, and matches are labelled honestly.
+
+### Fixed
+- **Scan Local Files** marked every file missing when the show's folder could not be reached, such as an unmounted share. It now changes nothing.
+- A missing file kept its episode, so a replacement came back as a conflict. It can now be confirmed without replace.
+- A missing file that reappeared in the library was set to matched, which could move it again. It is now set to routed.
+- Manual matching and **Fix episodes** did not flag a second copy of an episode as a duplicate.
+- Files were labelled as matched by the LLM whenever one was configured, even if it failed or was not used.
+
+### Changed
+- Imported records inside the show's folder are now checked for missing files.
+
 ## [0.5.8] — 2026-12-28
 
 Hotfix: a file is moved only once its episode is known.

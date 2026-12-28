@@ -16,7 +16,7 @@ interface Props {
   onClose: () => void
 }
 
-type RowOutcome = { kind: 'linked' } | { kind: 'failed'; message: string }
+type RowOutcome = { kind: 'linked'; episodeId: number } | { kind: 'failed'; message: string }
 
 /** Badge colour for a scan row, driven by its link outcome first, then scan status. */
 function badgeClass(outcome: RowOutcome | undefined, status: string): string {
@@ -67,6 +67,7 @@ function ScanRow({
             {row.episode_number != null ? `E${pad2(row.episode_number)}` : 'E?'}
             {row.file_id != null &&
               (row.cleared_by_user ? ' · you changed this file by hand' : ' · known file, not linked')}
+            {row.replaces_missing && ' · replaces a missing file'}
           </p>
           {row.note && <p className="text-[11px] text-amber-400">{row.note}</p>}
         </div>
@@ -110,7 +111,7 @@ function ScanRow({
           </button>
         </div>
       )}
-      {selectedEp && selectedEp.file_tracked && outcome?.kind !== 'linked' && (
+      {selectedEp && needsReplace && outcome?.kind !== 'linked' && (
         <p className="text-[11px] text-amber-500">
           This episode is already tracked — &quot;Link (replace)&quot; unlinks its
           current file first, or pick a different episode instead.
@@ -174,13 +175,24 @@ export function ScanLocalFilesModal({ showId, onClose }: Props) {
     setSelections((prev) => ({ ...prev, [path]: value }))
   }
 
-  // The normal case: the selected episode is untracked, so a plain link-file
+  // Episodes linked from this dialog: the scan results still describe them as they were.
+  const linkedEpisodeIds = new Set(
+    Object.values(outcomes).flatMap((o) => (o.kind === 'linked' ? [o.episodeId] : [])),
+  )
+
+  // A tracked episode whose only files are gone is free for the proposed replacement.
+  function isTaken(row: ScannedFileMatch, ep: EpisodeList): boolean {
+    if (linkedEpisodeIds.has(ep.id)) return true
+    return ep.file_tracked && !(row.replaces_missing && row.episode?.id === ep.id)
+  }
+
+  // The normal case: the selected episode is free, so a plain link-file
   // call (no replace) succeeds.
   function rowIsSimpleLink(row: ScannedFileMatch): boolean {
     const selected = selections[row.path]
     if (!selected) return false
     const ep = episodeById.get(Number(selected))
-    return ep != null && !ep.file_tracked
+    return ep != null && !isTaken(row, ep)
   }
 
   // The selected episode is already tracked (by a stale file location after
@@ -190,7 +202,7 @@ export function ScanLocalFilesModal({ showId, onClose }: Props) {
     const selected = selections[row.path]
     if (!selected) return false
     const ep = episodeById.get(Number(selected))
-    return ep != null && ep.file_tracked
+    return ep != null && isTaken(row, ep)
   }
 
   function rowIsActionable(row: ScannedFileMatch): boolean {
@@ -209,7 +221,7 @@ export function ScanLocalFilesModal({ showId, onClose }: Props) {
         path: row.path,
         replace,
       })
-      setOutcomes((prev) => ({ ...prev, [row.path]: { kind: 'linked' } }))
+      setOutcomes((prev) => ({ ...prev, [row.path]: { kind: 'linked', episodeId: Number(selected) } }))
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to link'
       setOutcomes((prev) => ({ ...prev, [row.path]: { kind: 'failed', message } }))

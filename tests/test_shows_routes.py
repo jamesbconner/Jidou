@@ -3791,7 +3791,9 @@ def test_link_file_returns_422_when_episode_already_tracked() -> None:
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
-        session.execute = AsyncMock(side_effect=[show_result, ep_result])
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
+        session.execute = AsyncMock(side_effect=[show_result, ep_result, holders])
         yield session
 
     app.dependency_overrides[get_session] = _session
@@ -3816,11 +3818,13 @@ def test_link_file_returns_422_when_path_does_not_exist(tmp_path: Path) -> None:
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
-        session.execute = AsyncMock(side_effect=[show_result, ep_result])
+        session.execute = AsyncMock(side_effect=[show_result, ep_result, holders])
         yield session
 
     app.dependency_overrides[get_session] = _session
@@ -3927,6 +3931,8 @@ def test_link_file_creates_synthetic_file_and_tracks_episode(tmp_path: Path) -> 
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
@@ -3938,7 +3944,7 @@ def test_link_file_creates_synthetic_file_and_tracks_episode(tmp_path: Path) -> 
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, rows_result, dedup_result, refetch_result]
+            side_effect=[show_result, ep_result, holders, rows_result, dedup_result, refetch_result]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -4010,6 +4016,8 @@ def test_link_file_with_percent_encoded_non_utf8_path(tmp_path: Path) -> None:
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
@@ -4021,7 +4029,7 @@ def test_link_file_with_percent_encoded_non_utf8_path(tmp_path: Path) -> None:
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, rows_result, dedup_result, refetch_result]
+            side_effect=[show_result, ep_result, holders, rows_result, dedup_result, refetch_result]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -4076,6 +4084,8 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
@@ -4092,6 +4102,7 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
             side_effect=[
                 show_result,
                 ep_result,
+                holders,
                 backing_result,
                 rows_result,
                 dedup_result,
@@ -5080,6 +5091,7 @@ def test_scan_show_local_files_skips_already_imported_paths(tmp_path: Path) -> N
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5122,6 +5134,7 @@ def test_scan_show_local_files_returns_matched_status_for_untracked_episode(
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5169,6 +5182,7 @@ def test_scan_show_local_files_returns_conflict_status_for_tracked_episode(
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5208,6 +5222,7 @@ def test_scan_show_local_files_returns_unmatched_status_when_no_episode_found(
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5252,6 +5267,7 @@ def test_scan_show_local_files_marks_second_duplicate_match_as_conflict(tmp_path
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5300,6 +5316,7 @@ def test_scan_show_local_files_skips_already_imported_path_across_styles(
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5354,6 +5371,7 @@ def test_scan_show_local_files_skips_already_imported_path_with_literal_percent(
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5401,6 +5419,7 @@ def test_scan_show_local_files_filename_is_human_readable_display_form(
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5439,6 +5458,7 @@ def test_scan_show_local_files_runs_directory_walk_off_the_event_loop(tmp_path: 
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         existing_result = MagicMock()
@@ -5456,9 +5476,9 @@ def test_scan_show_local_files_runs_directory_walk_off_the_event_loop(tmp_path: 
         ) as mock_to_thread:
             response = TestClient(app).post("/api/shows/1/scan-local-files")
         assert response.status_code == 200
-        mock_to_thread.assert_called_once()
         # First positional arg is the function being offloaded.
-        assert mock_to_thread.call_args[0][0].__name__ == "scan_show_directory"
+        offloaded = [call.args[0].__name__ for call in mock_to_thread.call_args_list]
+        assert offloaded.count("scan_show_directory") == 1
     finally:
         app.dependency_overrides.clear()
 
@@ -5485,6 +5505,7 @@ def test_scan_show_local_files_marks_vanished_row_missing(tmp_path: Path) -> Non
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        session.get = AsyncMock(return_value=show)
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         reconcile_result = MagicMock()

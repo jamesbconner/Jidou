@@ -22,6 +22,7 @@ from jidou.schemas.show_schema import (
     AssignImportRequest,
     LinkFileRequest,
 )
+from jidou.services.duplicate_files import only_missing_files_hold
 from jidou.services.episode_tracking import (
     clear_episode_tracking,
     detach_file_from_episode,
@@ -602,15 +603,18 @@ async def link_episode_file(
     if ".." in Path(requested).parts or not is_within_directory(requested, show.local_path):
         raise HTTPException(status_code=422, detail="Path must be inside the show's local path")
 
-    if ep.file_tracked:
-        if not payload.replace:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "Episode is already tracked. Use begin-rematch or assign-import "
-                    "to reassign it, or pass replace=true to overwrite."
-                ),
-            )
+    # A file that is gone never blocks its replacement, and is unlinked even if
+    # it vanished before the episode was marked tracked.
+    holders_gone = await only_missing_files_hold(db_session, ep.id)
+    if ep.file_tracked and not payload.replace and not holders_gone:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Episode is already tracked. Use begin-rematch or assign-import "
+                "to reassign it, or pass replace=true to overwrite."
+            ),
+        )
+    if ep.file_tracked or holders_gone:
         await _detach_episode_tracking(db_session, ep)
 
     # payload.path is the (possibly percent-encoded, see path_transport)

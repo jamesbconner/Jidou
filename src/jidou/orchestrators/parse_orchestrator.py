@@ -197,6 +197,7 @@ class ParseOrchestrator:
         episode: int | None,
         content_type: str | None,
         llm_active: bool,
+        parsed_by_llm: bool,
         sink: EventSink,
     ) -> ParseOutcome:
         """Match *file* to the show its folder names.
@@ -211,6 +212,7 @@ class ParseOrchestrator:
             episode: Parsed episode number, if any.
             content_type: Raw parsed content type, used for the show backfill.
             llm_active: Whether an LLM is configured and available for this run.
+            parsed_by_llm: Whether the LLM's reading of the filename was used.
             sink: Event sink.
 
         Returns:
@@ -229,6 +231,7 @@ class ParseOrchestrator:
             show_name=None,
             content_type=content_type,
             llm_active=llm_active,
+            parsed_by_llm=parsed_by_llm,
             sink=sink,
         )
 
@@ -402,6 +405,7 @@ class ParseOrchestrator:
         episode = llm_episode if llm_episode is not None else episode
         file.parsed_season = season
         file.parsed_episode = episode
+        file.matched_by = MatchedBy.LLM
         return ep, season, episode
 
     def _backfill_content_type(
@@ -473,6 +477,7 @@ class ParseOrchestrator:
         show_name: str | None,
         content_type: str | None,
         llm_active: bool,
+        parsed_by_llm: bool,
         sink: EventSink,
         remap_groups: bool = False,
     ) -> ParseOutcome:
@@ -490,6 +495,7 @@ class ParseOrchestrator:
             show_name: The parsed show name, used for the alias write-back.
             content_type: Raw parsed content type, used for the show backfill.
             llm_active: Whether an LLM is configured and available for this run.
+            parsed_by_llm: Whether the LLM's reading of the filename was used.
             sink: Event sink.
             remap_groups: Forwarded to :meth:`_resolve_with_refresh`.
 
@@ -498,6 +504,8 @@ class ParseOrchestrator:
             otherwise ``MATCHED``.
         """
         file.show_id = show.id
+        # Upgraded by _resolve_by_title if the LLM picks the episode.
+        file.matched_by = MatchedBy.LLM if parsed_by_llm else MatchedBy.HEURISTIC
         absolute_allowed = remap_groups is False and may_read_as_absolute(season)
         if season is None and (season := self._season_from_folder(file, show)) is not None:
             file.parsed_season = season
@@ -521,7 +529,6 @@ class ParseOrchestrator:
             # RouteOrchestrator can place the file in the correct Season NN directory.
             link_file_to_episode(file, ep)
             await dismiss_orphans_for_file(self.session, file.id)
-        file.matched_by = MatchedBy.LLM if llm_active else MatchedBy.HEURISTIC
         file.status = FileStatus.UNMATCHED if unresolved else FileStatus.MATCHED
         # Replaces any stale reason from a prior attempt (None when matched).
         file.error_message = _missing_episode_reason(show, season, episode) if unresolved else None
@@ -1028,6 +1035,7 @@ class ParseOrchestrator:
                     show_name=parsed.show_name,
                     content_type=parsed.content_type,
                     llm_active=llm_active,
+                    parsed_by_llm=parsed.llm_ok,
                     sink=sink,
                     remap_groups=remap_groups,
                 )
@@ -1039,6 +1047,7 @@ class ParseOrchestrator:
                     episode=episode,
                     content_type=parsed.content_type,
                     llm_active=llm_active,
+                    parsed_by_llm=parsed.llm_ok,
                     sink=sink,
                 )
             else:

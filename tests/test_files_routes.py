@@ -14,6 +14,13 @@ from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 pytestmark = pytest.mark.usefixtures("any_media_folder")
 
 
+def _no_duplicate() -> MagicMock:
+    """Result of the lookup for another file already on the episode: none."""
+    result = MagicMock()
+    result.scalars.return_value.first.return_value = None
+    return result
+
+
 def _make_file(
     *,
     id: int = 1,
@@ -400,7 +407,14 @@ def test_match_file_happy_path_calls_through_to_orchestrator() -> None:
         reload_result = MagicMock()  # route re-selects the file with show/episode loaded
         reload_result.scalar_one.return_value = f
         session.execute = AsyncMock(
-            side_effect=[file_result, show_result, ep_result, orphan_result, reload_result]
+            side_effect=[
+                file_result,
+                show_result,
+                ep_result,
+                _no_duplicate(),
+                orphan_result,
+                reload_result,
+            ]
         )
         session.flush = AsyncMock()
         session.commit = AsyncMock()
@@ -624,6 +638,7 @@ def test_patch_file_explicit_episode_wins_over_show_clear() -> None:
                 show_orphan_delete_result,
                 ep_orphan_delete_result,
                 ep_result,
+                _no_duplicate(),
                 count_result,
                 requery_result,
             ]
@@ -696,7 +711,9 @@ def test_patch_file_fk_violation_returns_422() -> None:
         delete_result = MagicMock()
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
-        session.execute = AsyncMock(side_effect=[file_result, delete_result, ep_result])
+        session.execute = AsyncMock(
+            side_effect=[file_result, delete_result, ep_result, _no_duplicate()]
+        )
         session.flush = AsyncMock(side_effect=IntegrityError("stmt", {}, orig))
         session.rollback = AsyncMock()
         yield session
@@ -736,7 +753,7 @@ def test_patch_file_episode_id_marks_target_episode_tracked() -> None:
         requery_result = MagicMock()
         requery_result.scalar_one.return_value = f
         session.execute = AsyncMock(
-            side_effect=[file_result, delete_result, ep_result, requery_result]
+            side_effect=[file_result, delete_result, ep_result, _no_duplicate(), requery_result]
         )
         session.flush = AsyncMock()
         session.refresh = AsyncMock()
@@ -794,6 +811,7 @@ def test_patch_file_reassign_episode_clears_stale_tracking() -> None:
                 file_result,
                 delete_result,
                 new_ep_result,
+                _no_duplicate(),
                 count_result,
                 old_ep_result,
                 requery_result,
@@ -848,7 +866,14 @@ def test_patch_file_reassign_skips_clear_when_other_file_shares_episode() -> Non
         requery_result = MagicMock()
         requery_result.scalar_one.return_value = f
         session.execute = AsyncMock(
-            side_effect=[file_result, delete_result, new_ep_result, count_result, requery_result]
+            side_effect=[
+                file_result,
+                delete_result,
+                new_ep_result,
+                _no_duplicate(),
+                count_result,
+                requery_result,
+            ]
         )
         session.flush = AsyncMock()
         session.refresh = AsyncMock()
@@ -992,7 +1017,7 @@ def test_patch_file_episode_id_allows_same_episode_relink() -> None:
         requery_result = MagicMock()
         requery_result.scalar_one.return_value = f
         session.execute = AsyncMock(
-            side_effect=[file_result, delete_result, ep_result, requery_result]
+            side_effect=[file_result, delete_result, ep_result, _no_duplicate(), requery_result]
         )
         session.flush = AsyncMock()
         session.refresh = AsyncMock()

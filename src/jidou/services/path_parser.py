@@ -456,7 +456,7 @@ def parse_file(
     return entries
 
 
-def _resolve_show_root(
+def resolve_show_root(
     show_root: str, is_allowed: Callable[[Path], bool] | None = None
 ) -> Path | None:
     """Resolve *show_root* to an actual on-disk directory.
@@ -667,7 +667,7 @@ def scan_show_directory(
 
     A directory that predates Jidou can also have a legacy Latin-1/cp1252-
     encoded name that doesn't literally byte-match ``show_root`` -- see
-    :func:`_resolve_show_root`, which recovers it.
+    :func:`resolve_show_root`, which recovers it.
 
     The walk follows symlinked subdirectories (e.g. a season folder relocated
     to a different drive/mount and replaced with a symlink -- a common
@@ -700,7 +700,7 @@ def scan_show_directory(
         List of :class:`ParsedPathEntry`, one per media file found, sorted
         by path. Empty if *show_root* doesn't exist or isn't a directory.
     """
-    root = _resolve_show_root(show_root, is_allowed)
+    root = resolve_show_root(show_root, is_allowed)
     if root is None or (is_allowed is not None and not is_allowed(root)):
         return []
 

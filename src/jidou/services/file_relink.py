@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
+from jidou.services.duplicate_files import set_duplicate_flag
 from jidou.services.episode_tracking import (
     clear_if_unreferenced,
     dismiss_orphans_for_file,
@@ -106,6 +107,7 @@ async def relink_episode(
             file.parsed_season = ep.season_number
             file.parsed_episode = ep.episode_number
             queue_for_routing(file, ep)
+            await set_duplicate_flag(session, file, ep.id)
     # Clear the previous episode's tracking only when no other file still points to it.
     await clear_if_unreferenced(session, old_episode_id, new_episode_id)
 
