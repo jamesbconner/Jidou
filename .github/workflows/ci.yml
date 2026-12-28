@@ -122,6 +122,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The steps above install on the runner. The image runs its own install,
+      # so build it too: a dependency the Dockerfile fails to install only
+      # shows up there.
+      - name: Build the frontend image
+        working-directory: .
+        run: docker build frontend
+
       # Type-drift check (D8): regenerate frontend/src/types/api-generated.ts
       # from the backend's OpenAPI spec and fail if it differs from the
       # committed file. Runs from the repo root (the job default is frontend/).

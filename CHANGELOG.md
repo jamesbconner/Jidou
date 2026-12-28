@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-12-27
+
+Hotfix: the frontend Docker image builds again.
+
+### Fixed
+- The frontend image failed to build with `failed to resolve import "react-is"`. Its Dockerfile installed with `--legacy-peer-deps`, which skips peer dependencies such as this one, needed by the charts library. Before 0.5.1 another package happened to pull it in. The image now installs with plain `npm ci`, as CI does, and CI builds the image.
+
 ## [0.5.2] — 2026-12-27
 
 Hotfix: media file access is confined to the library folders.
