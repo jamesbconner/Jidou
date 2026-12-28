@@ -16,7 +16,7 @@ interface Props {
   onClose: () => void
 }
 
-type RowOutcome = { kind: 'linked' } | { kind: 'failed'; message: string }
+type RowOutcome = { kind: 'linked'; episodeId: number } | { kind: 'failed'; message: string }
 
 /** Badge colour for a scan row, driven by its link outcome first, then scan status. */
 function badgeClass(outcome: RowOutcome | undefined, status: string): string {
@@ -175,8 +175,14 @@ export function ScanLocalFilesModal({ showId, onClose }: Props) {
     setSelections((prev) => ({ ...prev, [path]: value }))
   }
 
+  // Episodes linked from this dialog: the scan results still describe them as they were.
+  const linkedEpisodeIds = new Set(
+    Object.values(outcomes).flatMap((o) => (o.kind === 'linked' ? [o.episodeId] : [])),
+  )
+
   // A tracked episode whose only files are gone is free for the proposed replacement.
   function isTaken(row: ScannedFileMatch, ep: EpisodeList): boolean {
+    if (linkedEpisodeIds.has(ep.id)) return true
     return ep.file_tracked && !(row.replaces_missing && row.episode?.id === ep.id)
   }
 
@@ -215,7 +221,7 @@ export function ScanLocalFilesModal({ showId, onClose }: Props) {
         path: row.path,
         replace,
       })
-      setOutcomes((prev) => ({ ...prev, [row.path]: { kind: 'linked' } }))
+      setOutcomes((prev) => ({ ...prev, [row.path]: { kind: 'linked', episodeId: Number(selected) } }))
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to link'
       setOutcomes((prev) => ({ ...prev, [row.path]: { kind: 'failed', message } }))

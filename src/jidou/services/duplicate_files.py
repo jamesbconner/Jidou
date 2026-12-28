@@ -43,6 +43,8 @@ async def find_duplicate_original(
             DownloadedFile.episode_id == episode_id,
             DownloadedFile.status.in_(SETTLED_STATUSES),
             DownloadedFile.id != file_id,
+            # A copy of this file cannot also be its original.
+            DownloadedFile.duplicate_of_file_id.is_distinct_from(file_id),
             ~DownloadedFile.remote_path.like(f"{SYNTHETIC_IMPORT_SCHEME}%"),
         )
         .order_by(DownloadedFile.id)

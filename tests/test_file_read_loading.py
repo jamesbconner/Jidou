@@ -196,7 +196,7 @@ _CASES = [
         "POST",
         "/api/shows/{show_id}/episodes/{episode_id}/link-file",
         f"/api/shows/{_SHOW_ID}/episodes/{_EPISODE_ID}/link-file",
-        lambda f: [[_show()], [_episode(tracked=False)], [], [f]],
+        lambda f: [[_show()], [_episode(tracked=False)], [], [], [f]],
         body=lambda tmp: {"path": str(tmp / "episode.mkv")},
     ),
     _Case(

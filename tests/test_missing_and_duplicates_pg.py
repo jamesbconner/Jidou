@@ -5,9 +5,10 @@ database already migrated to ``alembic upgrade head``.
 """
 
 import os
+import threading
 from collections.abc import AsyncIterator
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -224,3 +225,66 @@ async def test_linking_by_hand_flags_a_duplicate(
         await relink_episode(session, second, ep.id)
 
     assert second.duplicate_of_file_id == first.id
+
+
+async def test_resaving_the_original_does_not_flag_it_as_its_own_copy(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show = await _show(session, tmp_path)
+    ep = await _episode(session, show, 3)
+    first = await _file(
+        session, tmp_path, show_id=show.id, episode_id=ep.id, status=FileStatus.ROUTED
+    )
+    await _file(
+        session,
+        tmp_path,
+        name="Example Show S02E03 v2.mkv",
+        show_id=show.id,
+        episode_id=ep.id,
+        status=FileStatus.ROUTED,
+        duplicate_of_file_id=first.id,
+    )
+
+    await ManualMatchOrchestrator(session, MagicMock()).match(
+        first, FileMatchRequest(show_id=show.id)
+    )
+
+    assert first.duplicate_of_file_id is None
+
+
+async def test_replacing_unlinks_a_missing_file_that_was_never_tracked(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show = await _show(session, tmp_path)
+    ep = await _episode(session, show, 3)
+    new = _library_file(tmp_path, "Example Show S02E03 [new].mkv")
+    old = await _file(
+        session,
+        tmp_path,
+        show_id=show.id,
+        episode_id=ep.id,
+        status=FileStatus.MISSING,
+    )
+
+    await link_episode_file(show.id, ep.id, LinkFileRequest(path=str(new)), db_session=session)
+
+    await session.refresh(old)
+    assert (old.episode_id, old.status) == (None, FileStatus.MISSING)
+
+
+async def test_restoring_resolves_library_paths_off_the_event_loop(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    show = await _show(session, tmp_path)
+    path = _library_file(tmp_path)
+    await _file(session, tmp_path, show_id=show.id, status=FileStatus.MISSING, local_path=str(path))
+    on_loop: list[bool] = []
+
+    def record(_self: MediaBoundary, _path: str) -> bool:
+        on_loop.append(threading.current_thread() is threading.main_thread())
+        return True
+
+    with patch.object(MediaBoundary, "in_library", record):
+        await reconcile_local_file_existence(session, show.id)
+
+    assert on_loop and not any(on_loop)

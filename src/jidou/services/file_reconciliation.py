@@ -89,10 +89,14 @@ def _checkable(row: DownloadedFile, roots: tuple[Path, ...]) -> bool:
     return any(path.is_relative_to(root) for root in roots)
 
 
-def _restored_status(row: DownloadedFile, *, is_movie: bool, boundary: MediaBoundary) -> FileStatus:
+def _in_library(paths: list[str], boundary: MediaBoundary) -> list[bool]:
+    """Which of *paths* are in a library folder. Hits disk, so run off the event loop."""
+    return [boundary.in_library(decode_path_bytes(path)) for path in paths]
+
+
+def _restored_status(row: DownloadedFile, *, is_movie: bool, in_library: bool) -> FileStatus:
     """Status for a missing file that is back: routed when it sits in the library."""
     linked = row.episode_id is not None or is_movie
-    in_library = boundary.in_library(decode_path_bytes(str(row.local_path)))
     if in_library and (linked or is_synthetic_remote_path(row.remote_path)):
         return FileStatus.ROUTED
     return FileStatus.MATCHED if row.episode_id is not None else FileStatus.UNMATCHED
@@ -127,7 +131,7 @@ async def reconcile_local_file_existence(
     root = await asyncio.to_thread(_available_show_root, show, boundary)
     if show is None or root is None:
         logger.warning(
-            "file_reconciliation.skipped: show folder unavailable", extra={"show_id": show_id}
+            "file_reconciliation.skipped: show folder unavailable", extra={"show_id": int(show_id)}
         )
         return nothing
 
@@ -147,18 +151,17 @@ async def reconcile_local_file_existence(
     present = await asyncio.to_thread(_paths_present, paths, boundary)
 
     is_movie = (show.content_type or show.media_type) == "movie"
-    marked_missing = 0
-    restored = 0
-    for row, exists in zip(rows, present, strict=True):
-        # A row outside the media folders can't be checked, so it is left as is.
-        if exists is None:
-            continue
-        if not exists and row.status != FileStatus.MISSING:
-            row.status = FileStatus.MISSING
-            marked_missing += 1
-        elif exists and row.status == FileStatus.MISSING:
-            row.status = _restored_status(row, is_movie=is_movie, boundary=boundary)
-            restored += 1
+    # A row outside the media folders can't be checked (None), so it is left as is.
+    checked = list(zip(rows, present, strict=True))
+    gone = [row for row, exists in checked if exists is False and row.status != FileStatus.MISSING]
+    back = [row for row, exists in checked if exists and row.status == FileStatus.MISSING]
+    inside = await asyncio.to_thread(_in_library, [str(row.local_path) for row in back], boundary)
+
+    for row in gone:
+        row.status = FileStatus.MISSING
+    for row, in_library in zip(back, inside, strict=True):
+        row.status = _restored_status(row, is_movie=is_movie, in_library=in_library)
+    marked_missing, restored = len(gone), len(back)
 
     if marked_missing or restored:
         await db_session.commit()

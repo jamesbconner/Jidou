@@ -243,3 +243,30 @@ describe('ScanLocalFilesModal — replacing a missing file', () => {
     expect(linkBody?.replace).toBeUndefined()
   })
 })
+
+describe('ScanLocalFilesModal — two files for one missing episode', () => {
+  test('after one is linked, the other has to replace it', async () => {
+    const ep = episode({ id: 10, file_tracked: true })
+    const row = { status: 'matched' as const, episode: ep, replaces_missing: true, file_id: 5, cleared_by_user: true }
+    const rows = [
+      scannedFile({ ...row, path: '/media/show/a.mkv', filename: 'a.mkv' }),
+      scannedFile({ ...row, path: '/media/show/b.mkv', filename: 'b.mkv' }),
+    ]
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/episodes')) return mockResponse([ep])
+      if (url.includes('/scan-local-files')) return mockResponse(rows)
+      return mockResponse({ id: 1, status: 'routed' })
+    })
+    render(createElement(ScanLocalFilesModal, { showId: 1, onClose: vi.fn() }), {
+      wrapper: makeWrapper(),
+    })
+
+    const [first, second] = await screen.findAllByRole('combobox')
+    fireEvent.change(first, { target: { value: '10' } })
+    fireEvent.change(second, { target: { value: '10' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Link' })[0])
+
+    expect(await screen.findByRole('button', { name: 'Link (replace)' })).toBeInTheDocument()
+  })
+})

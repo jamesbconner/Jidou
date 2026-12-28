@@ -3818,11 +3818,13 @@ def test_link_file_returns_422_when_path_does_not_exist(tmp_path: Path) -> None:
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
         ep_result.scalar_one_or_none.return_value = ep
-        session.execute = AsyncMock(side_effect=[show_result, ep_result])
+        session.execute = AsyncMock(side_effect=[show_result, ep_result, holders])
         yield session
 
     app.dependency_overrides[get_session] = _session
@@ -3929,6 +3931,8 @@ def test_link_file_creates_synthetic_file_and_tracks_episode(tmp_path: Path) -> 
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
@@ -3940,7 +3944,7 @@ def test_link_file_creates_synthetic_file_and_tracks_episode(tmp_path: Path) -> 
         refetch_result = MagicMock()
         refetch_result.scalar_one.return_value = linked
         session.execute = AsyncMock(
-            side_effect=[show_result, ep_result, rows_result, dedup_result, refetch_result]
+            side_effect=[show_result, ep_result, holders, rows_result, dedup_result, refetch_result]
         )
         nested_ctx = AsyncMock()
         nested_ctx.__aenter__.return_value = None
@@ -4078,6 +4082,8 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
 
     async def _session() -> AsyncMock:
         session = AsyncMock()
+        holders = MagicMock()  # nothing is known to be missing
+        holders.scalars.return_value.all.return_value = []
         show_result = MagicMock()
         show_result.scalar_one_or_none.return_value = show
         ep_result = MagicMock()
@@ -4094,6 +4100,7 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
             side_effect=[
                 show_result,
                 ep_result,
+                holders,
                 backing_result,
                 rows_result,
                 dedup_result,
