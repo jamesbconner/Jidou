@@ -132,11 +132,21 @@ This is a scan-layer-only optimization — it has no relationship to show/episod
 
 Some filenames — and occasionally directory names — on a POSIX filesystem aren't valid UTF-8. The most common real-world cause is a legacy Latin-1/cp1252-named file from an older Windows/NAS-authored library: cp1252 `é` is the single byte `0xE9`, while UTF-8 `é` is the two bytes `0xC3 0xA9`. Python decodes such bytes via the `surrogateescape` error handler, producing lone surrogate codepoints that raise `UnicodeEncodeError` the instant anything tries to encode them as UTF-8 — a JSON response, a database write.
 
-This surfaces specifically in the [Scan Local Files](features.md#episode-matching) feature, which walks a live filesystem via `Path.rglob()`, unlike the rest of the app which mostly deals in DB-stored, already-clean strings.
+This surfaces specifically in the [Scan Local Files](features.md#episode-matching) feature, which walks a live filesystem with `os.walk`, unlike the rest of the app which mostly deals in DB-stored, already-clean strings.
 
 - **`services/path_transport.py`** (`encode_path_bytes`/`decode_path_bytes`) percent-encodes only the genuinely non-UTF-8 byte(s), plus any literal `%` so decoding stays unambiguous — every other character, including ordinary non-ASCII Unicode (accented letters, CJK, emoji), passes through unchanged. This is what lets a byte-exact path survive a JSON API round trip (scan response → frontend → `link-file` confirm request) so the file can still be located on disk afterward.
 - **Display vs. round-trip are different concerns.** The percent-encoded form is exact but not human-readable (`Fianc%E9`). A separate `decode_path_bytes_for_display` tries `cp1252` as a fallback before giving up to `U+FFFD` — recovering the actual accented character for the overwhelmingly common real case, rather than showing either raw percent-encoding or a placeholder. Fields that get echoed back to the server for a lookup (e.g. `Episode.tracked_filename`, used by `assign-import`) store the byte-exact encoded form; a parallel `_display` field is what the UI actually renders.
 - **A show's own directory can have the same problem.** `_resolve_show_root` (`services/path_parser.py`) falls back to scanning the parent directory for an entry whose raw bytes decode as cp1252 to the expected name, when a literal `Path(local_path).is_dir()` check on the clean UTF-8 string fails.
+
+---
+
+## Media filesystem boundary
+
+Media is only read, listed or moved inside the configured TV, anime and movie libraries, plus the staging folder for files awaiting routing. `services/media_boundary.MediaBoundary` is the single place that decides this: `in_library()` for show folders and destinations, `in_media()` for files that may still be in staging. Both resolve `..` segments and symlinks first.
+
+The check is applied where a path is **used**, not only where it is written, because a path can reach the database through the API, path import, a `sys_name`-derived default or a restored backup. Request schemas additionally reject a `local_path` outside the libraries (`schemas/library_path.py`) so the user hears about it immediately.
+
+New code that touches a media path must go through `MediaBoundary`; routes can use `api/lookups.require_library_folder`. The checks hit the filesystem, so run them off the event loop when there are many paths. Tests of unrelated behaviour that use temporary folders opt out with the `any_media_folder` fixture.
 
 ---
 

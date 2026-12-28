@@ -72,13 +72,13 @@ Adult-flagged shows/episodes are excluded from all three carousels unless the `s
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/shows` | List tracked shows |
-| POST | `/api/shows` | Add a show from TMDB; fetches full details, auto-infers content type, and syncs episodes |
+| POST | `/api/shows` | Add a show from TMDB; fetches full details, auto-infers content type, and syncs episodes. 422 if `local_path` is outside the media libraries or `sys_name` is not a single folder name |
 | GET | `/api/shows/tmdb/discover` | Personalized discovery feed — TMDB recommendations seeded from the watchlist, trending fallback, library-exclusion applied, cached 24h |
 | GET | `/api/shows/{id}` | Get show detail |
 | GET | `/api/shows/{id}/similar` | "Similar Titles" for the detail page — merged TMDB recommendations + `/similar`, deduped, self-excluded; honours the `similar_titles_*` settings (disabled → `[]`), assembled list cached 24h |
 | GET | `/api/shows/{id}/images/posters` | Candidate posters from TMDB (English + textless) for the poster-picker modal |
-| PATCH | `/api/shows/{id}` | Update user-managed fields (`content_type`, `local_path`, `list_poster_path`, `detail_poster_path`, etc.) |
-| PUT | `/api/shows/{id}/paths` | Set local filesystem path |
+| PATCH | `/api/shows/{id}` | Update user-managed fields (`content_type`, `list_poster_path`, `detail_poster_path`, etc.) |
+| PUT | `/api/shows/{id}/paths` | Set local filesystem path. 422 if the path is outside the media libraries; `null` clears it |
 | PUT | `/api/shows/{id}/aliases` | Replace show aliases list |
 | PUT | `/api/shows/{id}/specials` | Turn TMDB Specials (season 0) syncing on or off (`{"enabled": bool}`). Enabling syncs the show's episodes immediately; disabling keeps stored season 0 episodes. 422 for movies |
 | PUT | `/api/shows/{id}/season-aliases` | Replace the show's season names (`{"season_aliases": {name: season}}`, seasons 0–999; names lower-cased; empty map clears) |
@@ -97,10 +97,10 @@ Adult-flagged shows/episodes are excluded from all three carousels unless the `s
 | GET | `/api/shows/{id}/episode-groups` | List TMDB alternate episode groupings available for the show |
 | POST | `/api/shows/{id}/episode-groups/{group_id}/apply` | Switch the show's episode catalog to a specific TMDB episode grouping (destructive; orphans previously tracked episodes that don't exist in the new grouping) |
 | GET | `/api/shows/{id}/episodes` | List episodes for a show |
-| POST | `/api/shows/{show_id}/scan-local-files` | Read-only: scan the show's own local directory and propose episode matches for files found there |
-| POST | `/api/shows/{show_id}/episodes/{episode_id}/link-file` | Manually link an on-disk file path to an episode; `replace=true` unlinks whatever currently tracks it first instead of 422ing |
-| POST | `/api/shows/{show_id}/scan-local-movie-file` | Movie counterpart to `scan-local-files`: non-recursive, no episode to resolve against — every file not already linked to *any* show is `matched` |
-| POST | `/api/shows/{show_id}/link-movie-file` | Manually link an on-disk file path to a movie; `replace=true` unlinks the movie's existing file first instead of 422ing |
+| POST | `/api/shows/{show_id}/scan-local-files` | Read-only: scan the show's own local directory and propose episode matches for files found there. 422 if the show folder is outside the media libraries |
+| POST | `/api/shows/{show_id}/episodes/{episode_id}/link-file` | Manually link an on-disk file path to an episode; `replace=true` unlinks whatever currently tracks it first instead of 422ing. 422 unless the path is inside the show folder and that folder is inside a media library |
+| POST | `/api/shows/{show_id}/scan-local-movie-file` | Movie counterpart to `scan-local-files`: non-recursive, no episode to resolve against — every file not already linked to *any* show is `matched`. Same 422 for a show folder outside the media libraries |
+| POST | `/api/shows/{show_id}/link-movie-file` | Manually link an on-disk file path to a movie; `replace=true` unlinks the movie's existing file first instead of 422ing. Same path rules as `link-file` |
 | POST | `/api/shows/{show_id}/episodes/{episode_id}/begin-rematch` | Prepare a tracked episode's backing file for re-matching (download-backed episodes only) |
 | POST | `/api/shows/{show_id}/episodes/{episode_id}/assign-import` | Reassign a path-imported episode's tracked filename to a different episode, atomically |
 | DELETE | `/api/shows/{show_id}/episodes/{episode_id}/tracking` | Unlink an episode from whatever file currently tracks it (download-backed or import-tracked) |
@@ -190,7 +190,7 @@ Replaces every `Episode` row for the show with the chosen grouping's episodes. P
 | GET | `/api/files/{id}/tmdb-suggestions` | TMDB search results seeded from the file's `parsed_show_name`, for the Resolve modal |
 | PATCH | `/api/files/{id}` | Correct `show_id`, `episode_id`, `status`, or `error_message` |
 | POST | `/api/files/{id}/ignore` | Manually exclude an `unmatched`/`error` file from matching forever (kept, not deleted, so it's never re-downloaded) |
-| POST | `/api/files/{id}/match` | Manually assign a show; runs heuristic S/E detection. `remember_folder: true` also saves the file's folder name as an alias of the show (only when the file has no parsed name and the folder differs from the show's title) |
+| POST | `/api/files/{id}/match` | Manually assign a show; runs heuristic S/E detection. `remember_folder: true` also saves the file's folder name as an alias of the show (only when the file has no parsed name and the folder differs from the show's title). 422 if a supplied `local_path` is outside the media libraries |
 
 **Query parameters for `GET /api/files`:**
 
@@ -319,6 +319,7 @@ Jidou models a YaRSS2 config as **feeds** (the RSS source URL, e.g. a Nyaa or tr
 | PATCH | `/api/rss/subscriptions/bulk` | Apply active-flag changes to multiple subscriptions in one transaction |
 | DELETE | `/api/rss/subscriptions/{id}` | Delete a subscription |
 | GET | `/api/rss/subscriptions/recommendations` | Health-check recommendations (e.g. stale/unlinked subscriptions) |
+| POST | `/api/rss/subscriptions/recommendations/sync` | Refresh TMDB metadata for the shows behind the current recommendations; `bypass_cache=true` fetches live. Returns `shows_checked`, `shows_updated` and `shows_failed` |
 | POST | `/api/rss/subscriptions/{id}/suggest-regex` | LLM-assisted include/exclude regex suggestion; optional body `{"feed_id", "previous"}`: `feed_id` picks the feed whose include samples steer the prompt (defaults to the saved feed; `null` = no feed), and a feed's non-empty `regex_exclude_hint` is returned verbatim as `regex_exclude`; non-empty `previous` (up to 5 earlier `regex_include` values) bypasses the LLM cache, tells the model not to repeat them, and retries once on a duplicate |
 | GET | `/api/rss/subscriptions/{id}/preview` | Preview the YaRSS2 dict Jidou would publish for one subscription |
 | GET | `/api/rss/download` | Compose and download the current DB state as a YaRSS2 config file |
