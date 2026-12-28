@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jidou.models.downloaded_file import DownloadedFile
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode, TrackedSource
 from jidou.models.orphan import OrphanedTrackingRecord
 
@@ -65,6 +65,25 @@ def link_file_to_episode(file: DownloadedFile, ep: Episode) -> None:
     file.episode_id = ep.id
     if file.parsed_season is None and ep.season_number is not None:
         file.parsed_season = ep.season_number
+
+
+def detach_file_from_episode(file: DownloadedFile) -> None:
+    """Unlink *file* because the user said its episode is wrong.
+
+    The file is marked as decided by hand, so Parse leaves it alone, and its
+    parsed numbers are dropped, so a show rematch cannot relink it from them.
+    A missing file stays ``MISSING``.
+
+    Args:
+        file: ``DownloadedFile`` ORM object to mutate in place.
+    """
+    file.episode_id = None
+    file.parsed_season = None
+    file.parsed_episode = None
+    file.duplicate_of_file_id = None
+    file.matched_by = MatchedBy.MANUAL
+    if file.status != FileStatus.MISSING:
+        file.status = FileStatus.UNMATCHED
 
 
 def clear_episode_tracking(ep: Episode) -> None:

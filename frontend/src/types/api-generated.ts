@@ -5054,6 +5054,12 @@ export interface components {
              * @description The existing file record for this path when it has no episode, else null
              */
             file_id?: number | null;
+            /**
+             * Cleared By User
+             * @description The user unlinked this file, so it should not be confirmed in bulk
+             * @default false
+             */
+            cleared_by_user: boolean;
             /** Season */
             season?: number | null;
             /** Episode Number */

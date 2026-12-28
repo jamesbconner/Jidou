@@ -287,6 +287,10 @@ class ScannedFileMatch(BaseModel):
         default=None,
         description="The existing file record for this path when it has no episode, else null",
     )
+    cleared_by_user: bool = Field(
+        default=False,
+        description="The user unlinked this file, so it should not be confirmed in bulk",
+    )
     season: int | None = None
     episode_number: int | None = None
     episode: EpisodeBrief | None = Field(

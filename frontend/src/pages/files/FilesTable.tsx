@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { FileStatusBadge } from '@/components/FileStatusBadge'
 import { Pagination } from '@/components/Pagination'
 import { ResolveFileModal } from '@/components/ResolveFileModal'
+import { useRematchFile } from '@/hooks/useFiles'
 import { RematchModal } from '@/components/RematchModal'
 import { FixEpisodeModal } from '@/components/FixEpisodeModal'
 import { Card } from '@/components/ui/Card'
@@ -97,8 +98,19 @@ function ActionsCell({
   onRematch: (f: FileRead) => void
   onFixEps: (f: FileRead) => void
 }) {
+  const retry = useRematchFile()
   return (
     <td className="px-4 py-2 text-right whitespace-nowrap space-x-3">
+      {f.status === 'unmatched' && f.matched_by === 'manual' && (
+        <button
+          onClick={() => retry.mutate({ id: f.id, payload: {} })}
+          disabled={retry.isPending}
+          title="Forget your earlier choice and let the next Parse match this file"
+          className="text-xs text-[var(--color-ocean-600)] dark:text-[var(--color-ocean-400)] hover:underline disabled:opacity-40"
+        >
+          Retry auto-match
+        </button>
+      )}
       {f.status === 'unmatched' && f.show_id == null && (
         <button
           onClick={() => onResolve(f)}

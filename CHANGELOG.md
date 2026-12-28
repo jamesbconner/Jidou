@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.5.5] — 2026-12-28
+
+Hotfix: links you clear or set by hand are no longer redone by automatic matching.
+
+### Fixed
+- Parse could relink a file you had just cleared from an episode. Files you unlink or assign by hand are now skipped.
+- **Scan Local Files** no longer preselects an episode for a file you unlinked, so **Confirm All Matched** leaves it out.
+
+### Added
+- **Retry auto-match** on the Files page hands an unlinked file back to automatic matching.
+- `scan-local-files` entries include `cleared_by_user`.
+
 ## [0.5.4] — 2026-12-27
 
 Hotfix: files left unmatched in a season folder can be found and linked.

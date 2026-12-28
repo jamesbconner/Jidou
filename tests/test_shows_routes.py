@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jidou.main import app
+from jidou.models.downloaded_file import MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.show import Show
 
@@ -4113,7 +4114,7 @@ def test_link_file_replace_detaches_old_backing_file_and_links_new_path(tmp_path
         )
         assert response.status_code == 200
         assert old_file.episode_id is None
-        assert old_file.matched_by is None
+        assert old_file.matched_by == MatchedBy.MANUAL
         assert old_file.status == FileStatus.UNMATCHED
         assert ep.file_tracked is True
         assert ep.tracked_source == "import"
@@ -4203,7 +4204,7 @@ def test_clear_episode_tracking_detaches_download_backed_file() -> None:
         assert ep.tracked_filename is None
         assert ep.tracked_source is None
         assert backing_file.episode_id is None
-        assert backing_file.matched_by is None
+        assert backing_file.matched_by == MatchedBy.MANUAL
         assert backing_file.status == FileStatus.UNMATCHED
     finally:
         app.dependency_overrides.clear()
@@ -5975,7 +5976,7 @@ def test_link_movie_file_with_replace_unlinks_existing_file_then_links_new_one(
         assert response.status_code == 200
         assert old_file.show_id is None
         assert old_file.episode_id is None
-        assert old_file.matched_by is None
+        assert old_file.matched_by == MatchedBy.MANUAL
     finally:
         app.dependency_overrides.clear()
 

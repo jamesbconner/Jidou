@@ -3869,6 +3869,12 @@
       "ScannedFileMatch": {
         "description": "One media file found while scanning a show's own local directory.\n\nField name mirrors the file's proposed episode assignment. Persisting an\naccepted match reuses ``POST /shows/{show_id}/episodes/{episode_id}/link-file``\nrather than a dedicated endpoint here \u2014 this response is purely a\nread-only proposal.",
         "properties": {
+          "cleared_by_user": {
+            "default": false,
+            "description": "The user unlinked this file, so it should not be confirmed in bulk",
+            "title": "Cleared By User",
+            "type": "boolean"
+          },
           "episode": {
             "anyOf": [
               {

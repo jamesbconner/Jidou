@@ -65,7 +65,8 @@ function ScanRow({
           <p className="text-[11px] text-zinc-500">
             {row.season != null ? `S${pad2(row.season)}` : 'S?'}
             {row.episode_number != null ? `E${pad2(row.episode_number)}` : 'E?'}
-            {row.file_id != null && ' · known file, not linked'}
+            {row.file_id != null &&
+              (row.cleared_by_user ? ' · you unlinked this file' : ' · known file, not linked')}
           </p>
         </div>
         <span className={`shrink-0 text-[11px] px-1.5 py-0.5 rounded font-medium ${badgeClass(outcome, row.status)}`}>
@@ -155,7 +156,8 @@ export function ScanLocalFilesModal({ showId, onClose }: Props) {
       const next = { ...prev }
       for (const row of scan.data!) {
         if (!touchedPaths.has(row.path)) {
-          next[row.path] = row.status === 'matched' && row.episode ? String(row.episode.id) : ''
+          const proposed = row.status === 'matched' && !row.cleared_by_user ? row.episode : null
+          next[row.path] = proposed ? String(proposed.id) : ''
         }
       }
       return next

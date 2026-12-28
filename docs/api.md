@@ -131,7 +131,7 @@ The file is moved into the episode's `Season NN` folder under the show folder be
   "status": "matched"
 }
 ```
-`status` is `matched` (untracked episode, ready to confirm via `link-file`), `unmatched` (no episode resolved), or `conflict` (the proposed episode is already tracked or linked by a different file, or claimed by an earlier row in this scan — confirm via `link-file` with `replace=true`, or pick a different episode). `file_id` is set when Jidou already has a record for the file that links no episode; linking it reuses that record. Files whose record links an episode, is ignored, or is still being processed are not listed.
+`status` is `matched` (untracked episode, ready to confirm via `link-file`), `unmatched` (no episode resolved), or `conflict` (the proposed episode is already tracked or linked by a different file, or claimed by an earlier row in this scan — confirm via `link-file` with `replace=true`, or pick a different episode). `file_id` is set when Jidou already has a record for the file that links no episode; linking it reuses that record. `cleared_by_user` is true when the user unlinked the file, so a client should not confirm it in bulk. Files whose record links an episode, is ignored, or is still being processed are not listed.
 
 **`POST /shows/{show_id}/scan-local-movie-file` query parameters:**
 

@@ -8,7 +8,7 @@ stale tracking is cleared only when unreferenced) live in one tested place.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jidou.models.downloaded_file import DownloadedFile
+from jidou.models.downloaded_file import DownloadedFile, MatchedBy
 from jidou.models.episode import Episode
 from jidou.services.episode_tracking import (
     clear_if_unreferenced,
@@ -39,7 +39,7 @@ async def reassign_show(
 ) -> None:
     """Point *file* at *new_show_id*, clearing state that belonged to the old show.
 
-    No-op when the show is unchanged. On change: the matcher is cleared, orphan
+    No-op when the show is unchanged. On change: the file is marked as decided by hand, orphan
     records for the file are dismissed (resolving them later would corrupt
     ``show_id``), and the episode link / error message are cleared unless the
     caller is setting them explicitly in the same operation. When the episode
@@ -59,7 +59,7 @@ async def reassign_show(
     file.show_id = new_show_id
     if not keep_episode:
         file.episode_id = None
-    file.matched_by = None
+    file.matched_by = MatchedBy.MANUAL
     if not keep_error:
         file.error_message = None
     await dismiss_orphans_for_file(session, file.id)
@@ -85,9 +85,11 @@ async def relink_episode(
     """
     old_episode_id = file.episode_id
     file.episode_id = new_episode_id
+    file.matched_by = MatchedBy.MANUAL
     if new_episode_id is None:
         file.parsed_season = None
         file.parsed_episode = None
+        file.duplicate_of_file_id = None
     else:
         # Any orphan record waiting for this file to be re-linked is now resolved.
         await dismiss_orphans_for_file(session, file.id)

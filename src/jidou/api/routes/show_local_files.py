@@ -13,7 +13,7 @@ from jidou.api.dependencies import get_llm_service
 from jidou.api.file_read_query import reload_file_read
 from jidou.api.lookups import get_show_or_404, require_library_folder
 from jidou.database import get_session
-from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.orchestrators.episode_link_orchestrator import BUSY_STATUSES
 from jidou.schemas.file_schema import EpisodeBrief, FileRead
 from jidou.schemas.show_schema import (
@@ -142,6 +142,10 @@ async def scan_show_local_files(
                 # round trip — see path_transport.py.
                 filename=Path(decode_path_bytes_for_display(entry.raw_path)).name,
                 file_id=matches[0].id if matches else None,
+                cleared_by_user=any(
+                    row.matched_by == MatchedBy.MANUAL and row.status == FileStatus.UNMATCHED
+                    for row in matches
+                ),
                 season=season,
                 episode_number=episode_number,
                 episode=EpisodeBrief.model_validate(ep) if ep is not None else None,
@@ -345,7 +349,7 @@ async def link_movie_file(
         for existing_file in existing_files:
             existing_file.show_id = None
             existing_file.episode_id = None
-            existing_file.matched_by = None
+            existing_file.matched_by = MatchedBy.MANUAL
         await db_session.flush()
 
     if not Path(decode_path_bytes(payload.path)).is_file():

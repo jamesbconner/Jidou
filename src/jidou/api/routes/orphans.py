@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.api.lookups import get_or_404, get_show_or_404
 from jidou.database import get_session
-from jidou.models.downloaded_file import DownloadedFile
+from jidou.models.downloaded_file import DownloadedFile, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.orphan import OrphanedTrackingRecord
 from jidou.models.show import Show
@@ -191,6 +191,7 @@ async def resolve_orphan(
             )
         file.show_id = record.show_id
         file.episode_id = payload.episode_id
+        file.matched_by = MatchedBy.MANUAL
         mark_episode_tracked(ep, file.local_path or file.original_filename, "match")
         logger.info(
             "Resolved download orphan id=%d → file id=%d episode id=%d",

@@ -34,7 +34,7 @@ function mockResponse(body: unknown, status = 200): Response {
 }
 
 function scannedFile(path: string, filename: string): ScannedFileMatch {
-  return { path, filename, season: null, episode_number: null, episode: null, status: 'matched' }
+  return { path, filename, season: null, episode_number: null, episode: null, status: 'matched', cleared_by_user: false }
 }
 
 describe('ScanLocalMovieFileModal — shared-root scan with multiple untracked candidates', () => {
