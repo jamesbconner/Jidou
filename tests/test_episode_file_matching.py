@@ -174,7 +174,7 @@ async def test_season_gt_1_miss_tries_absolute_lookup_then_llm() -> None:
 @pytest.mark.asyncio
 async def test_season_gt_1_miss_resolves_via_absolute_lookup() -> None:
     """A season>1 S/E miss that resolves via absolute lookup never reaches the LLM."""
-    matched_episode = _make_episode(id=9, show_id=1, season=1, episode=99)
+    matched_episode = _make_episode(id=9, show_id=1, season=3, episode=99)
 
     miss = MagicMock()
     miss.scalar_one_or_none.return_value = None
@@ -589,3 +589,100 @@ async def test_llm_list_fallback_fills_only_missing_halves_with_defaults(
         )
 
     assert result == expected
+
+
+# ---------------------------------------------------------------------------
+# A declared season is never silently crossed
+# ---------------------------------------------------------------------------
+
+
+def _entry(
+    season: int | None,
+    episode: int | None,
+    *,
+    absolute_candidate: int | None = None,
+    season_from_folder: bool = False,
+) -> ParsedPathEntry:
+    return ParsedPathEntry(
+        raw_path="/tv/Show/file.mkv",
+        show_dir="Show",
+        show_root="/tv/Show",
+        season=season,
+        episode=episode,
+        is_absolute=season is None,
+        absolute_candidate=absolute_candidate,
+        season_from_folder=season_from_folder,
+    )
+
+
+async def _match_with_hits(
+    entry: ParsedPathEntry,
+    *,
+    absolute: MagicMock | None = None,
+    llm_hit: MagicMock | None = None,
+) -> MagicMock | None:
+    """Match *entry* with the season lookup missing and the fallbacks scripted."""
+
+    async def _resolve(_session: object, _show: int, season: int | None, _ep: int) -> object:
+        return absolute if season is None else None
+
+    number = None if llm_hit is None else llm_hit.season_number
+    module = "jidou.services.episode_file_matching"
+    with (
+        patch(f"{module}.resolve_episode", _resolve),
+        patch(f"{module}.llm_parse_episode", AsyncMock(return_value=(None, None))),
+        patch(f"{module}.llm_match_episode", AsyncMock(return_value=(llm_hit, number, 5))),
+    ):
+        ep, _, _ = await match_entry_to_episode(AsyncMock(), None, 1, "Show", entry)
+    return ep
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fallback", ["absolute", "llm_hit"])
+@pytest.mark.parametrize(
+    ("declared", "found", "accepted"), [(3, 1, False), (3, 3, True), (1, 2, True), (0, 1, False)]
+)
+async def test_a_fallback_hit_stays_in_the_declared_season(
+    fallback: str, declared: int, found: int, accepted: bool
+) -> None:
+    hit = _make_episode(id=9, show_id=1, season=found, episode=5)
+
+    ep = await _match_with_hits(_entry(declared, 5, season_from_folder=True), **{fallback: hit})
+
+    assert ep is (hit if accepted else None)
+
+
+@pytest.mark.asyncio
+async def test_a_title_match_stays_in_the_folder_season() -> None:
+    hit = _make_episode(id=9, show_id=1, season=1, episode=5)
+
+    assert await _match_with_hits(_entry(3, None, season_from_folder=True), llm_hit=hit) is None
+
+
+@pytest.mark.asyncio
+async def test_a_season_guessed_from_a_compact_code_declares_nothing() -> None:
+    hit = _make_episode(id=9, show_id=1, season=9, episode=4)
+
+    ep = await _match_with_hits(_entry(2, 12, absolute_candidate=212), absolute=hit)
+
+    assert ep is hit
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_hit_is_reported() -> None:
+    hit = _make_episode(id=9, show_id=1, season=1, episode=5)
+    events: list[str] = []
+
+    async def _event(_level: str, message: str, _ctx: object = None) -> None:
+        events.append(message)
+
+    module = "jidou.services.episode_file_matching"
+    with (
+        patch(f"{module}.resolve_episode", AsyncMock(return_value=None)),
+        patch(f"{module}.llm_match_episode", AsyncMock(return_value=(hit, 1, 5))),
+    ):
+        await match_entry_to_episode(
+            AsyncMock(), None, 1, "Show", _entry(3, 5, season_from_folder=True), on_event=_event
+        )
+
+    assert events == ["Ignored S01E05 for 'file.mkv': the file says season 3"]

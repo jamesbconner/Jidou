@@ -6,16 +6,10 @@ This module turns a path and the configured scan roots into the one folder name 
 trying. It is pure: callers decide what a candidate may match.
 """
 
-import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from jidou.services.specials import SPECIALS_SEASON
-
-# "Season 2", "season 02", "S2", "S02" (whole name only, so "Season of Ash" and
-# "S Club 7" stay ordinary candidates) and "Specials".
-_SEASON_FOLDER = re.compile(r"^(?:season\s*(\d{1,2})|s(\d{1,2}))$", re.IGNORECASE)
-_SPECIALS_FOLDER = re.compile(r"^specials$", re.IGNORECASE)
+from jidou.services.season_folders import season_of_folder
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,24 +27,6 @@ class FolderCandidate:
     name: str
     season: int | None
     path: str
-
-
-def _season_of_folder(name: str) -> int | None:
-    """Return the season a season-describing folder stands for, else ``None``.
-
-    Args:
-        name: A single folder name.
-
-    Returns:
-        The season number (``SPECIALS_SEASON`` for ``Specials``), or ``None`` when the
-        folder does not describe a season.
-    """
-    if _SPECIALS_FOLDER.match(name):
-        return SPECIALS_SEASON
-    match = _SEASON_FOLDER.match(name)
-    if match is None:
-        return None
-    return int(match.group(1) or match.group(2))
 
 
 def _parts(path: str) -> list[str]:
@@ -96,7 +72,7 @@ def folder_candidate(remote_path: str, roots: Sequence[str]) -> FolderCandidate 
     below_root = folders[len(best) :]
     for depth in range(len(below_root), 0, -1):
         name = below_root[depth - 1]
-        folder_season = _season_of_folder(name)
+        folder_season = season_of_folder(name)
         if folder_season is None:
             path = "/" + "/".join([*best, *below_root[:depth]])
             return FolderCandidate(name=name, season=season, path=path)

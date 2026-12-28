@@ -364,3 +364,18 @@ async def test_link_replaces_an_unlinked_synthetic_row(
 
     (row,) = await _rows(session, show)
     assert row.episode_id == ep.id
+
+
+@pytest.mark.parametrize("specials_on", [False, True])
+async def test_scan_of_a_specials_folder_never_proposes_a_regular_episode(
+    session: AsyncSession, tmp_path: Path, specials_on: bool
+) -> None:
+    show, _, _ = await _show(session, tmp_path)
+    show.sync_specials = specials_on
+    # Season 2 holds an episode 1, which must not stand in for special 1.
+    _media(tmp_path, "Specials/Example Show - 01.mkv")
+
+    (result,) = await scan_show_local_files(show.id, db_session=session, llm=None)
+
+    assert (result.status, result.season, result.episode) == ("unmatched", 0, None)
+    assert (result.note is None) is specials_on
