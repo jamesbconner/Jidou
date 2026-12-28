@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jidou.api.file_read_query import reload_file_read, select_file_read
 from jidou.api.lookups import get_or_404, get_show_or_404, require_library_folder
 from jidou.database import get_session
-from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.models.downloaded_file import DownloadedFile
 from jidou.models.episode import Episode
 from jidou.orchestrators.episode_link_orchestrator import (
     EpisodeLinkError,
@@ -22,7 +22,11 @@ from jidou.schemas.show_schema import (
     AssignImportRequest,
     LinkFileRequest,
 )
-from jidou.services.episode_tracking import clear_episode_tracking, mark_episode_tracked
+from jidou.services.episode_tracking import (
+    clear_episode_tracking,
+    detach_file_from_episode,
+    mark_episode_tracked,
+)
 from jidou.services.episode_watching import clear_episode_watched, mark_episode_watched
 from jidou.services.path_containment import is_within_directory
 from jidou.services.path_transport import decode_path_bytes, decode_path_bytes_for_display
@@ -346,7 +350,8 @@ async def _detach_episode_tracking(db_session: AsyncSession, ep: Episode) -> Non
     filename to a different episode). Used by both the ``replace`` branch of
     ``link-file`` and the standalone clear-tracking endpoint below.
 
-    Real (non-synthetic) backing files are reset to ``UNMATCHED`` so they
+    Real (non-synthetic) backing files are detached (see
+    ``detach_file_from_episode``) so they
     resurface on the Files page for manual re-triage, mirroring the status
     change the frontend's "Clear assignment" already makes via
     ``PATCH /files/{id}``. Synthetic-import rows are deleted outright rather
@@ -370,9 +375,7 @@ async def _detach_episode_tracking(db_session: AsyncSession, ep: Episode) -> Non
         if is_synthetic_remote_path(backing_file.remote_path):
             await db_session.delete(backing_file)
         else:
-            backing_file.episode_id = None
-            backing_file.matched_by = None
-            backing_file.status = FileStatus.UNMATCHED
+            detach_file_from_episode(backing_file)
     clear_episode_tracking(ep)
 
 

@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from jidou.models.downloaded_file import MatchedBy
 from jidou.services.file_relink import (
     EpisodeAlreadyTrackedError,
     EpisodeShowMismatchError,
@@ -61,7 +62,7 @@ def test_reassign_show_change_clears_episode_matcher_and_error() -> None:
         asyncio.run(reassign_show(AsyncMock(), f, 2, keep_episode=False, keep_error=False))
     assert f.show_id == 2
     assert f.episode_id is None
-    assert f.matched_by is None
+    assert f.matched_by == MatchedBy.MANUAL
     assert f.error_message is None
     dismiss.assert_awaited_once()
 
@@ -72,7 +73,7 @@ def test_reassign_show_keeps_explicit_episode_and_error() -> None:
         asyncio.run(reassign_show(AsyncMock(), f, 2, keep_episode=True, keep_error=True))
     assert f.episode_id == 10
     assert f.error_message == "old error"
-    assert f.matched_by is None
+    assert f.matched_by == MatchedBy.MANUAL
 
 
 def test_reassign_show_without_episode_clears_old_tracking() -> None:

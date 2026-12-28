@@ -57,6 +57,7 @@ function scannedFile(over: Partial<ScannedFileMatch>): ScannedFileMatch {
     episode_number: 1,
     episode: null,
     status: 'unmatched',
+    cleared_by_user: false,
     ...over,
   }
 }
@@ -178,5 +179,23 @@ describe('ScanLocalFilesModal — replace flow', () => {
     // bulk count even though a proposal exists — only the plain-matched row
     // (ep 10, untracked) counts.
     expect(await screen.findByText('Confirm All Matched (1)')).toBeInTheDocument()
+  })
+})
+
+describe('ScanLocalFilesModal — files the user unlinked', () => {
+  test('are listed but not preselected for Confirm All', async () => {
+    const ep = episode({ id: 10 })
+    const rows = [scannedFile({ status: 'matched', episode: ep, file_id: 5, cleared_by_user: true })]
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
+      mockResponse(String(input).includes('/scan-local-files') ? rows : [ep]),
+    )
+
+    render(createElement(ScanLocalFilesModal, { showId: 1, onClose: vi.fn() }), {
+      wrapper: makeWrapper(),
+    })
+
+    expect(await screen.findByText(/you changed this file by hand/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Confirm All Matched (0)' })).toBeDisabled()
   })
 })

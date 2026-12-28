@@ -1429,10 +1429,10 @@ export interface paths {
          *         payload: Contains ``path`` — the absolute on-disk path of the file,
          *             as returned verbatim by ``scan-local-movie-file`` (or typed
          *             directly by the user) — and ``replace``: when True and the movie
-         *             already has a linked file, that file is unlinked (``show_id``,
-         *             ``episode_id``, ``matched_by`` cleared — the row itself is left
-         *             in place, same as the generic ``PATCH /files/{id}`` correction
-         *             path) before the new one is linked, instead of raising 422.
+         *             already has a linked file, that file is unlinked (``show_id`` and
+         *             ``episode_id`` cleared, ``matched_by`` set to ``manual`` — the row
+         *             itself is left in place) before the new one is linked, instead of
+         *             raising 422.
          *         db_session: DB session (injected).
          *
          *     A pre-existing ``DownloadedFile`` already at this exact path (e.g. one
@@ -5054,6 +5054,12 @@ export interface components {
              * @description The existing file record for this path when it has no episode, else null
              */
             file_id?: number | null;
+            /**
+             * Cleared By User
+             * @description Changed by hand and has no episode, so it should not be confirmed in bulk
+             * @default false
+             */
+            cleared_by_user: boolean;
             /** Season */
             season?: number | null;
             /** Episode Number */

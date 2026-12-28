@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jidou.main import app
-from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 
 # Folders here are temporary or made up; confinement has its own tests.
 pytestmark = pytest.mark.usefixtures("any_media_folder")
@@ -567,7 +567,7 @@ def test_patch_file_show_id_change_clears_stale_episode() -> None:
         assert response.status_code == 200
         assert f.show_id == 10
         assert f.episode_id is None
-        assert f.matched_by is None
+        assert f.matched_by == MatchedBy.MANUAL
     finally:
         app.dependency_overrides.clear()
 
@@ -637,7 +637,7 @@ def test_patch_file_explicit_episode_wins_over_show_clear() -> None:
         assert response.status_code == 200
         assert f.show_id == 10
         assert f.episode_id == 42
-        assert f.matched_by is None  # always cleared; not in FilePatch schema
+        assert f.matched_by == MatchedBy.MANUAL  # a hand edit; not in FilePatch schema
     finally:
         app.dependency_overrides.clear()
 

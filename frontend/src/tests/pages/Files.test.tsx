@@ -343,3 +343,39 @@ describe('Files page: opens filtered from ?status=', () => {
     expect(screen.getByDisplayValue('error')).toBeInTheDocument()
   })
 })
+
+describe('Files page — retry auto-match', () => {
+  test('is offered only for files the user decided about, and sends an empty match', async () => {
+    const rows = [
+      makeFile({ id: 1, status: 'unmatched', matched_by: 'manual' }),
+      makeFile({ id: 2, status: 'unmatched', matched_by: null }),
+    ]
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
+      String(input).includes('/files?') ? mockResponse(rows, 2) : mockResponse(rows[0], 0),
+    )
+    render(<Files />, { wrapper: makeWrapper() })
+
+    const buttons = await screen.findAllByRole('button', { name: 'Retry auto-match' })
+    expect(buttons).toHaveLength(1)
+    fireEvent.click(buttons[0])
+
+    await waitFor(() => {
+      const call = vi.mocked(fetch).mock.calls.find((c) => String(c[0]).endsWith('/files/1/match'))
+      expect(call?.[1]?.body).toBe('{}')
+    })
+  })
+
+  test('says why on the row when the retry fails', async () => {
+    const rows = [makeFile({ id: 1, status: 'unmatched', matched_by: 'manual' })]
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
+      String(input).includes('/files?')
+        ? mockResponse(rows, 1)
+        : mockResponse({ detail: 'File not found' }, 0, 404),
+    )
+    render(<Files />, { wrapper: makeWrapper() })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry auto-match' }))
+
+    expect(await screen.findByText('File not found')).toBeInTheDocument()
+  })
+})

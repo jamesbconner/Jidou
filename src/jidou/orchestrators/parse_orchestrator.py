@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
@@ -975,6 +975,8 @@ class ParseOrchestrator:
     ) -> ParseResult:
         """Parse all DOWNLOADED and UNMATCHED files, updating status to MATCHED or UNMATCHED.
 
+        UNMATCHED files the user unlinked or assigned by hand are skipped.
+
         Re-including UNMATCHED files on every run lets a user add the missing
         show (via the Files page "Resolve" flow or the Shows page) and then
         simply re-run this task to sweep up every previously-unmatched file for
@@ -1001,8 +1003,16 @@ class ParseOrchestrator:
 
         sink = EventSink(on_event, swallow_errors=True)
 
+        # An UNMATCHED file the user decided about stays that way; "Retry
+        # auto-match" resets it to DOWNLOADED.
         stmt = select(DownloadedFile).where(
-            DownloadedFile.status.in_([FileStatus.DOWNLOADED, FileStatus.UNMATCHED])
+            or_(
+                DownloadedFile.status == FileStatus.DOWNLOADED,
+                and_(
+                    DownloadedFile.status == FileStatus.UNMATCHED,
+                    DownloadedFile.matched_by.is_distinct_from(MatchedBy.MANUAL),
+                ),
+            )
         )
         files = list((await self.session.execute(stmt)).scalars().all())
         total = len(files)

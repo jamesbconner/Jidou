@@ -13,7 +13,7 @@ from jidou.api.dependencies import get_llm_service
 from jidou.api.file_read_query import reload_file_read
 from jidou.api.lookups import get_show_or_404, require_library_folder
 from jidou.database import get_session
-from jidou.models.downloaded_file import DownloadedFile, FileStatus
+from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.orchestrators.episode_link_orchestrator import BUSY_STATUSES
 from jidou.schemas.file_schema import EpisodeBrief, FileRead
 from jidou.schemas.show_schema import (
@@ -125,13 +125,21 @@ async def scan_show_local_files(
             db_session, llm, show_id, show.title, entry, show.episode_group_map
         )
 
+        cleared_by_user = any(
+            row.matched_by == MatchedBy.MANUAL and row.status == FileStatus.UNMATCHED
+            for row in matches
+        )
+
         if ep is None:
             status: Literal["matched", "unmatched", "conflict"] = "unmatched"
         elif ep.file_tracked or ep.id in claimed_episode_ids:
             status = "conflict"
         else:
             status = "matched"
-            claimed_episode_ids.add(ep.id)
+            # A cleared file is not confirmed in bulk, so it must not keep a
+            # replacement for the same episode from being confirmed.
+            if not cleared_by_user:
+                claimed_episode_ids.add(ep.id)
 
         results.append(
             ScannedFileMatch(
@@ -142,6 +150,7 @@ async def scan_show_local_files(
                 # round trip — see path_transport.py.
                 filename=Path(decode_path_bytes_for_display(entry.raw_path)).name,
                 file_id=matches[0].id if matches else None,
+                cleared_by_user=cleared_by_user,
                 season=season,
                 episode_number=episode_number,
                 episode=EpisodeBrief.model_validate(ep) if ep is not None else None,
@@ -294,10 +303,10 @@ async def link_movie_file(
         payload: Contains ``path`` — the absolute on-disk path of the file,
             as returned verbatim by ``scan-local-movie-file`` (or typed
             directly by the user) — and ``replace``: when True and the movie
-            already has a linked file, that file is unlinked (``show_id``,
-            ``episode_id``, ``matched_by`` cleared — the row itself is left
-            in place, same as the generic ``PATCH /files/{id}`` correction
-            path) before the new one is linked, instead of raising 422.
+            already has a linked file, that file is unlinked (``show_id`` and
+            ``episode_id`` cleared, ``matched_by`` set to ``manual`` — the row
+            itself is left in place) before the new one is linked, instead of
+            raising 422.
         db_session: DB session (injected).
 
     A pre-existing ``DownloadedFile`` already at this exact path (e.g. one
@@ -345,7 +354,7 @@ async def link_movie_file(
         for existing_file in existing_files:
             existing_file.show_id = None
             existing_file.episode_id = None
-            existing_file.matched_by = None
+            existing_file.matched_by = MatchedBy.MANUAL
         await db_session.flush()
 
     if not Path(decode_path_bytes(payload.path)).is_file():
