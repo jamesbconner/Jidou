@@ -6,16 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [0.5.10] — 2026-12-28
+## [0.5.10] — 2026-12-29
 
 Hotfix: Scan Local Files and Resolve find episodes the way Sync does.
 
 ### Fixed
 - **Scan Local Files** did not find episodes that had aired since the show was last synced. A miss now refreshes the show from TMDB once, before any guess.
 - **Resolve** and **Fix Show** held files that Sync would have matched. They now follow episode groups and read absolute numbers.
+- **Fix Show** looked up the previous show's numbering in the new show. It now reads the numbers from the filename again.
 
 ### Security
 - A failed TMDB request could write the API key to the logs. The error now names only the endpoint and status.
+- Background workers logged the TMDB API key with every request. Request logs are now stripped of query strings there too. If worker logs were kept or shared, replace the key.
 
 ## [0.5.9] — 2026-12-28
 

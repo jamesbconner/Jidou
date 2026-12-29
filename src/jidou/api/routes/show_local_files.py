@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -128,9 +127,18 @@ async def scan_show_local_files(
         row.episode_id for row in rows if row.status != FileStatus.MISSING
     }
     claimed_episode_ids -= held_by_missing
-    refresh = None
-    if show.media_type != "movie":
-        refresh = partial(cooldown_refresher(db_session, tmdb).refresh_episodes, show)
+    refresher = cooldown_refresher(db_session, tmdb)
+
+    async def refresh_and_save() -> bool:
+        # Matching the rest of the files can take minutes. Commit now, so other
+        # requests (refused a refresh by the cooldown) see the new episodes and
+        # a later failure does not discard them.
+        added = await refresher.refresh_episodes(show)
+        if added:
+            await db_session.commit()
+        return added
+
+    refresh = None if show.media_type == "movie" else refresh_and_save
     for entry in entries:
         matches = known.matching(entry.raw_path)
         if any(row.episode_id is not None or row.status in _HIDDEN_STATUSES for row in matches):

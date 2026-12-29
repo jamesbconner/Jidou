@@ -344,6 +344,9 @@ async def match_entry_to_episode(
             # No number anywhere in the filename, and the LLM couldn't parse
             # one either — last resort: match by title against the show's
             # full episode list before giving up entirely.
+            # The LLM must pick from a current list.
+            if refresh is not None and llm is not None and llm.is_available():
+                await refresh()
             return await _llm_list_fallback(
                 session,
                 llm,

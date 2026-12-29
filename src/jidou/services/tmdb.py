@@ -8,6 +8,7 @@ from typing import Any, Final
 import httpx2 as httpx
 
 from jidou.config import settings
+from jidou.services import http_log_redaction as _http_log_redaction  # noqa: F401
 from jidou.services.cache import cache
 from jidou.services.rate_limiter import rate_limiter
 from jidou.services.single_flight import ElectedSingleFlight

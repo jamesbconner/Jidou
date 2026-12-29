@@ -8,7 +8,7 @@ one outer transaction that is rolled back afterwards.
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -225,4 +225,77 @@ async def test_resolve_never_reads_a_stated_later_season_as_absolute(
     await _resolve(session, file, show)
 
     assert (file.status, file.episode_id) == (FileStatus.UNMATCHED, None)
+    assert refresher.calls == 1
+
+
+@pytest.mark.parametrize(
+    "name", ["Example Show S2 - 14", "Example Show Season 2 - 14", "Example Show 2nd Season - 14"]
+)
+async def test_resolve_keeps_every_spelling_of_a_stated_later_season(
+    session: AsyncSession, tmp_path: Path, refresher: _Refresher, name: str
+) -> None:
+    show = await _show(session, tmp_path)
+    await _episode(session, show, 2, 2, absolute=14)
+    file = await _held(session, f"{name}.mkv", 2, 14)
+    file.remote_path = f"/remote/Example Show/Season 2/{name}.mkv"
+
+    await _resolve(session, file, show, roots=("/remote",))
+
+    assert (file.status, file.episode_id) == (FileStatus.UNMATCHED, None)
+
+
+async def test_changing_the_show_reads_the_filename_numbers_again(
+    session: AsyncSession, tmp_path: Path, refresher: _Refresher
+) -> None:
+    wrong = await _show(session, tmp_path)
+    await _episode(session, wrong, 2, 5, absolute=30)
+    right = Show(tmdb_id=990004, title="Other Show", media_type="tv", local_path=str(tmp_path))
+    session.add(right)
+    await session.flush()
+    target = Episode(
+        show_id=right.id,
+        tmdb_id=992000,
+        season_number=1,
+        episode_number=30,
+        name="e",
+    )
+    session.add(target)
+    await session.flush()
+    file = await _held(session, "Example Show - 30.mkv", None, 30)
+    await _resolve(session, file, wrong)
+    assert (file.parsed_season, file.parsed_episode) == (2, 5)
+
+    await _resolve(session, file, right)
+
+    assert file.episode_id == target.id
+
+
+async def test_scan_saves_refreshed_episodes_before_matching_on(
+    session: AsyncSession,
+    tmp_path: Path,
+    refresher: _Refresher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    show = await _show(session, tmp_path)
+    refresher.new = [(2, 2)]
+    _media(tmp_path, "Season 2/Example Show S02E02.mkv")
+    commit = AsyncMock(wraps=session.commit)
+    monkeypatch.setattr(session, "commit", commit)
+
+    await _scan(session, show)
+
+    commit.assert_awaited_once()
+
+
+async def test_scan_refreshes_before_matching_a_title_only_file(
+    session: AsyncSession, tmp_path: Path, refresher: _Refresher
+) -> None:
+    show = await _show(session, tmp_path)
+    _media(tmp_path, "Season 2/Example Show - The New One.mkv")
+    llm = MagicMock()
+    llm.is_available.return_value = True
+    llm.complete = AsyncMock(return_value=None)
+
+    await scan_show_local_files(show.id, db_session=session, llm=llm, tmdb=MagicMock())
+
     assert refresher.calls == 1

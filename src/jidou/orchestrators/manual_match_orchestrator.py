@@ -32,9 +32,10 @@ from jidou.services.episode_tracking import (
     mark_episode_tracked,
     missing_episode_message,
 )
-from jidou.services.filename_parser import heuristic_se
+from jidou.services.filename_parser import heuristic_se, parse_filename
 from jidou.services.folder_routing import folder_candidate, folder_season
 from jidou.services.llm_service import LLMService
+from jidou.services.season_folders import stated_season
 from jidou.services.tmdb import TMDBService
 from jidou.services.tmdb_mapping import build_show_fields, fetch_show_metadata, stamp_refreshed
 
@@ -362,6 +363,29 @@ class ManualMatchOrchestrator:
             file.id,
         )
 
+    @staticmethod
+    def _season_in_name(file: DownloadedFile) -> int | None:
+        """Return the season written in the filename, or None."""
+        numbered = heuristic_se(file.original_filename)
+        return numbered[0] if numbered else stated_season(file.original_filename)
+
+    async def _reread_numbers(self, file: DownloadedFile) -> None:
+        """Take the season and episode from the filename again.
+
+        A match records the matched show's own numbering on the file, which means
+        nothing in another show. A name with no readable number keeps what it has.
+
+        Args:
+            file: The file being moved to a different show (mutated in place).
+        """
+        parsed = await parse_filename(file.original_filename, None)
+        if parsed.episode is None:
+            return
+        season = self._season_in_name(file)
+        if season is None:
+            season = folder_season(file.remote_path, self.remote_roots)
+        file.parsed_season, file.parsed_episode = season, parsed.episode
+
     def _filename_season(self, file: DownloadedFile) -> int | None:
         """Return the season the filename states, as far as the record can tell.
 
@@ -374,9 +398,9 @@ class ManualMatchOrchestrator:
         Returns:
             The stated season, or None when only a folder (or nothing) names one.
         """
-        stated = heuristic_se(file.original_filename)
+        stated = self._season_in_name(file)
         if stated is not None:
-            return stated[0]
+            return stated
         if file.parsed_season == folder_season(file.remote_path, self.remote_roots):
             return None
         return file.parsed_season
@@ -438,6 +462,9 @@ class ManualMatchOrchestrator:
         # (Cancelling the re-match modal never calls this endpoint, so the old
         # episode stays tracked until the user explicitly confirms.)
         old_episode_id: int | None = file.episode_id
+
+        if file.show_id is not None and file.show_id != show.id:
+            await self._reread_numbers(file)
 
         file.show_id = show.id
         file.episode_id = None  # written again below once the episode is found
