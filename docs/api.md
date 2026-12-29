@@ -97,7 +97,7 @@ Adult-flagged shows/episodes are excluded from all three carousels unless the `s
 | GET | `/api/shows/{id}/episode-groups` | List TMDB alternate episode groupings available for the show |
 | POST | `/api/shows/{id}/episode-groups/{group_id}/apply` | Switch the show's episode catalog to a specific TMDB episode grouping (destructive; orphans previously tracked episodes that don't exist in the new grouping) |
 | GET | `/api/shows/{id}/episodes` | List episodes for a show |
-| POST | `/api/shows/{show_id}/scan-local-files` | Read-only: scan the show's own local directory and propose episode matches for files found there. 422 if the show folder is outside the media libraries |
+| POST | `/api/shows/{show_id}/scan-local-files` | Scan the show's own local directory and propose episode matches for files found there; no file is linked. A missed episode refreshes the show from TMDB. 422 if the show folder is outside the media libraries |
 | POST | `/api/shows/{show_id}/episodes/{episode_id}/link-file` | Manually link an on-disk file path to an episode, moving the file into its season folder; `replace=true` unlinks whatever currently tracks it first instead of 422ing. 422 unless the path is inside the show folder and that folder is inside a media library |
 | POST | `/api/shows/{show_id}/scan-local-movie-file` | Movie counterpart to `scan-local-files`: non-recursive, no episode to resolve against — every file not already linked to *any* show is `matched`. Same 422 for a show folder outside the media libraries |
 | POST | `/api/shows/{show_id}/link-movie-file` | Manually link an on-disk file path to a movie; `replace=true` unlinks the movie's existing file first instead of 422ing. Same path rules as `link-file` |

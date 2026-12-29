@@ -426,7 +426,7 @@ async def test_assigning_several_files_refreshes_the_show_once(
     refresher = MagicMock()
     refresher.refresh_episodes = AsyncMock(return_value=False)
     monkeypatch.setattr(
-        "jidou.orchestrators.manual_match_orchestrator.TMDBEpisodeRefresher",
+        "jidou.orchestrators._episode_refresh.TMDBEpisodeRefresher",
         lambda *_: refresher,
     )
 

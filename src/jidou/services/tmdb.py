@@ -9,10 +9,14 @@ import httpx2 as httpx
 
 from jidou.config import settings
 from jidou.services.cache import cache
+from jidou.services.http_log_redaction import install_http_log_redaction
 from jidou.services.rate_limiter import rate_limiter
 from jidou.services.single_flight import ElectedSingleFlight
 
 logger = logging.getLogger(__name__)
+
+# The API key travels in the query string of every request.
+install_http_log_redaction()
 
 # Endpoint-prefix TTL overrides (seconds), checked in order — first match wins.
 # Everything not listed here falls back to the cache's configured default
@@ -279,6 +283,14 @@ class TMDBService:
                     response = await client.get(url, params=params)
                     response.raise_for_status()
                     return response
+            except httpx.HTTPStatusError as exc:
+                # The library's message quotes the full URL, API key included, and
+                # callers log it or return it to the client.
+                raise httpx.HTTPStatusError(
+                    f"TMDB {endpoint} returned HTTP {exc.response.status_code}",
+                    request=exc.request,
+                    response=exc.response,
+                ) from None
             except httpx.TransportError as exc:
                 if attempt == self._MAX_TRANSPORT_RETRIES:
                     logger.error(

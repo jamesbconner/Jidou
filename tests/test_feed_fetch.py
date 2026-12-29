@@ -16,6 +16,7 @@ from jidou.services.feed_fetch import (
     parse_feed_bytes,
     redact_url,
 )
+from jidou.services.http_log_redaction import RedactUrlsFilter
 from jidou.services.rate_limiter import RateLimiter
 
 SECRET_URL = "https://tracker.example/rss?passkey=SUPERSECRET&u=bob"
@@ -530,7 +531,7 @@ async def test_path_embedded_passkey_never_reaches_logs_labels_or_errors(caplog)
 
 
 def test_http_log_filter_scrubs_path_only_during_a_feed_fetch() -> None:
-    f = feed_fetch._RedactUrlsFilter()
+    f = RedactUrlsFilter()
 
     def run(msg: str) -> str:
         rec = logging.LogRecord("httpx2", logging.INFO, __file__, 1, msg, None, None)
@@ -543,11 +544,11 @@ def test_http_log_filter_scrubs_path_only_during_a_feed_fetch() -> None:
     assert "passkey" not in outside and "u:p@" not in outside
     assert "/rss/KEY" in outside  # TMDB-style callers keep their path for debugging
 
-    token = feed_fetch._in_feed_fetch.set(True)
+    token = feed_fetch.in_feed_fetch.set(True)
     try:
         inside = run(line)
     finally:
-        feed_fetch._in_feed_fetch.reset(token)
+        feed_fetch.in_feed_fetch.reset(token)
     assert "KEY" not in inside and "/rss" not in inside
     assert "https://t.example" in inside
 

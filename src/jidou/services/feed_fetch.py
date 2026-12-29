@@ -25,12 +25,10 @@ Design constraints:
 """
 
 import asyncio
-import contextvars
 import functools
 import hashlib
 import ipaddress
 import logging
-import re
 import socket
 import time
 from collections.abc import Callable
@@ -44,9 +42,15 @@ import httpx2 as httpx
 from redis.exceptions import RedisError
 
 from jidou.services.cache import CacheBackend, cache
+from jidou.services.http_log_redaction import (
+    in_feed_fetch,
+    install_http_log_redaction,
+    redact_url,
+)
 from jidou.services.rate_limiter import RateLimiter, feed_rate_limiter
 
 logger = logging.getLogger(__name__)
+install_http_log_redaction()
 
 MAX_FEED_BYTES = 5 * 1024 * 1024
 MAX_ENTRIES = 200
@@ -60,74 +64,6 @@ _USER_AGENT = "Jidou/1.0 (+RSS feed browser)"
 _ACCEPT = (
     "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
 )
-
-# Set while a feed request is in flight so the HTTP client's own log lines can
-# be scrubbed down to scheme://host (see _RedactUrlsFilter).
-_in_feed_fetch: contextvars.ContextVar[bool] = contextvars.ContextVar(
-    "jidou_in_feed_fetch", default=False
-)
-
-_URL_TOKEN = re.compile(r"https?://[^\s\"']+")
-
-
-def redact_url(url: str) -> str:
-    """Return only ``scheme://host[:port]`` of *url*, for logs and labels.
-
-    Path and query are both dropped: trackers embed the passkey in either
-    (``/rss/<passkey>``, ``?passkey=...``), and userinfo may carry credentials.
-
-    Args:
-        url: A feed URL that may embed credentials.
-
-    Returns:
-        ``scheme://host[:port]``, or ``"<invalid url>"`` if it cannot be parsed.
-    """
-    try:
-        parts = urlsplit(url)
-        host = parts.hostname or ""
-        if ":" in host:  # IPv6 literal
-            host = f"[{host}]"
-        port = parts.port
-    except ValueError:
-        return "<invalid url>"
-    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
-
-
-class _RedactUrlsFilter(logging.Filter):
-    """Scrub URLs in log lines emitted by the HTTP client.
-
-    ``httpx2`` logs every request at INFO as ``HTTP Request: GET <full url>``.
-    Always: userinfo and query strings are removed. While a feed fetch is in
-    flight (``_in_feed_fetch``), the path is dropped too, because feed URLs may
-    carry the passkey there. Other callers (e.g. TMDB, whose ``api_key`` rides
-    in the query string) keep their paths for debugging.
-    """
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        drop_path = _in_feed_fetch.get()
-
-        def _scrub(match: re.Match[str]) -> str:
-            url = match.group(0)
-            if drop_path:
-                return redact_url(url)
-            try:
-                parts = urlsplit(url)
-            except ValueError:
-                return "<invalid url>"
-            return redact_url(url) + parts.path
-
-        record.msg = _URL_TOKEN.sub(_scrub, record.getMessage())
-        record.args = None
-        return True
-
-
-def _install_http_log_redaction() -> None:
-    http_logger = logging.getLogger("httpx2")
-    if not any(isinstance(f, _RedactUrlsFilter) for f in http_logger.filters):
-        http_logger.addFilter(_RedactUrlsFilter())
-
-
-_install_http_log_redaction()
 
 
 class FeedFetchError(Exception):
@@ -407,7 +343,7 @@ class FeedFetchService:
 
     async def _download(self, url: str) -> bytes:
         """GET *url* following up to :data:`MAX_REDIRECTS` validated redirects."""
-        token = _in_feed_fetch.set(True)
+        token = in_feed_fetch.set(True)
         try:
             async with self._limiter.acquire(), self._client_factory() as client:
                 try:
@@ -418,7 +354,7 @@ class FeedFetchService:
                 except TimeoutError:
                     raise FeedFetchError("Timed out fetching feed", timed_out=True) from None
         finally:
-            _in_feed_fetch.reset(token)
+            in_feed_fetch.reset(token)
 
     async def _follow_redirects(self, client: httpx.AsyncClient, url: str) -> bytes:
         current = url

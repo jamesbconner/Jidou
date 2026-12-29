@@ -1,6 +1,7 @@
 """Tests for ManualMatchOrchestrator."""
 
 from collections.abc import Iterator
+from itertools import chain, repeat
 from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
@@ -69,7 +70,9 @@ def _make_show(
 
 def _make_session(execute_results: list) -> MagicMock:
     session = MagicMock()
-    session.execute = AsyncMock(side_effect=execute_results)
+    # A missed episode is looked up several ways; any query past the script finds nothing.
+    misses = repeat(_exec_result(scalar=None))
+    session.execute = AsyncMock(side_effect=chain(execute_results, misses))
     session.flush = AsyncMock()
     session.refresh = AsyncMock()
     session.commit = AsyncMock()
@@ -108,7 +111,7 @@ def _nothing_new_on_refresh() -> Iterator[None]:
     refresher = MagicMock()
     refresher.refresh_episodes = AsyncMock(return_value=False)
     with patch(
-        "jidou.orchestrators.manual_match_orchestrator.TMDBEpisodeRefresher",
+        "jidou.orchestrators._episode_refresh.TMDBEpisodeRefresher",
         return_value=refresher,
     ):
         yield
@@ -178,7 +181,7 @@ async def test_match_show_id_sets_matched_status() -> None:
     f = _make_file(parsed_season=None, parsed_episode=None)
     show = _make_show()
     # show lookup, episode-resolution lookup, orphan dismissal
-    episode = MagicMock(id=7, season_number=1)
+    episode = MagicMock(id=7, season_number=1, episode_number=1)
     session = _make_session(
         [_exec_result(scalar=show), _exec_result(scalar=episode), _no_duplicate(), _exec_result()]
     )
@@ -356,6 +359,9 @@ async def test_match_clears_old_episode_tracking_on_show_change() -> None:
         [
             _exec_result(scalar=show),  # show lookup
             _exec_result(scalar=None),  # heuristic episode lookup (miss)
+            _exec_result(scalar=None),  # season again, before reading it as absolute
+            _exec_result(scalar=None),  # as an absolute number
+            _exec_result(scalar=None),  # as a Season 1 number
             _exec_result(count=0),  # count of other files on old episode
             _exec_result(scalar=old_ep),  # old episode lookup
         ]
@@ -381,7 +387,10 @@ async def test_match_clears_old_episode_tracking_same_show() -> None:
     session = _make_session(
         [
             _exec_result(scalar=show),
-            _exec_result(scalar=None),
+            _exec_result(scalar=None),  # heuristic episode lookup (miss)
+            _exec_result(scalar=None),  # season again, before reading it as absolute
+            _exec_result(scalar=None),  # as an absolute number
+            _exec_result(scalar=None),  # as a Season 1 number
             _exec_result(count=0),
             _exec_result(scalar=old_ep),
         ]
@@ -488,7 +497,8 @@ async def test_match_tmdb_id_creates_show_and_matches() -> None:
     session = _make_session(
         [
             _exec_result(scalar=None),  # tmdb_id lookup miss -> create
-            _exec_result(scalar=MagicMock(id=7, season_number=1)),  # heuristic episode lookup
+            # heuristic episode lookup
+            _exec_result(scalar=MagicMock(id=7, season_number=1, episode_number=1)),
             _no_duplicate(),
             _exec_result(),  # orphan dismissal
         ]

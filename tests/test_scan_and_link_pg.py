@@ -8,6 +8,7 @@ one outer transaction that is rolled back afterwards.
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException
@@ -93,8 +94,13 @@ async def _row(db: AsyncSession, show: Show, path: str, **kw: object) -> Downloa
     return row
 
 
+def _no_new_episodes() -> MagicMock:
+    """A TMDB service whose episode refresh fails, which the scan treats as nothing new."""
+    return MagicMock()
+
+
 async def _scan(db: AsyncSession, show: Show) -> list[ScannedFileMatch]:
-    return await scan_show_local_files(show.id, db_session=db, llm=None)
+    return await scan_show_local_files(show.id, db_session=db, llm=None, tmdb=_no_new_episodes())
 
 
 async def _rows(db: AsyncSession, show: Show) -> list[DownloadedFile]:

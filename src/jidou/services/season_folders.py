@@ -58,6 +58,32 @@ def season_of_folders(names: Sequence[str]) -> int | None:
     return seasons[0] if seasons else None
 
 
+# A season stated in a filename: S2, S02E05, Season 2, 2nd Season.
+_STATED_SEASON = re.compile(
+    r"(?<![A-Za-z0-9])(?:S(\d{1,2})(?=E\d|(?![A-Za-z0-9]))"
+    r"|Season[\s._-]*(\d{1,2})(?!\d)"
+    r"|(\d{1,2})(?:st|nd|rd|th)[\s._-]+Season(?![A-Za-z]))",
+    re.IGNORECASE,
+)
+
+
+def stated_season(filename: str) -> int | None:
+    """Return the season *filename* states in words or ``Sxx`` form, if any.
+
+    ``NNxNN`` notation is left to ``filename_parser.heuristic_se``.
+
+    Args:
+        filename: Name of the file.
+
+    Returns:
+        The stated season, or ``None``.
+    """
+    match = _STATED_SEASON.search(filename)
+    if match is None:
+        return None
+    return int(next(group for group in match.groups() if group is not None))
+
+
 def may_read_as_absolute(filename_season: int | None) -> bool:
     """Return True when a file's number may also be tried as an absolute one.
 
