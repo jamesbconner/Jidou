@@ -30,6 +30,37 @@ Common operational failures with diagnosis steps and resolutions.
 
 ---
 
+## Tracing why a file is linked to an episode
+
+Run this against the Jidou database for the show that looks wrong:
+
+```sql
+SELECT s.title, e.season_number AS season, e.episode_number AS episode,
+       e.file_tracked, e.tracked_source, e.tracked_filename,
+       f.id AS file_id, f.status, f.matched_by, f.duplicate_of_file_id,
+       f.parsed_season, f.parsed_episode,
+       f.remote_path, f.local_path, f.error_message
+FROM episodes e
+JOIN shows s ON s.id = e.show_id
+LEFT JOIN downloaded_files f ON f.episode_id = e.id
+WHERE s.title ILIKE '%YOUR SHOW%'
+ORDER BY e.season_number, e.episode_number;
+```
+
+A held file has no `episode_id`, so look for it in `downloaded_files` by `show_id` or `original_filename`.
+
+| If you see | It means |
+|---|---|
+| `remote_path` starts `synthetic-import://` | Path import, Scan → Link, or a typed path made the record |
+| `matched_by` = `llm` | The LLM read the filename or picked the episode (rows matched before 0.5.9 may say `llm` without that) |
+| `matched_by` = `heuristic` | Parse, from regex |
+| `matched_by` = `manual` | You decided: match, relink, unlink or Scan → Link |
+| `unmatched` with an `error_message` | Held, waiting for an episode or a season |
+
+See [Matching Pipeline](matching-pipeline.md) for how each path decides.
+
+---
+
 ## Filenames or directory names show garbled characters, or "Scan Local Files" can't find/link a file
 
 **Symptoms:** The Episode list, Orphans, or Files page shows a filename with a `�` character or a `%E9`-style escape sequence instead of the expected accented letter. Or: **Scan Local Files** reports "No new media files found under this show's local path" even though the directory clearly exists and has files in it.

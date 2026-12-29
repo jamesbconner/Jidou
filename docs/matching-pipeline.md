@@ -18,6 +18,29 @@ There's also a third, narrower entry point — [show-scoped scanning](#show-scop
 
 ---
 
+## Overview
+
+Four ways lead to a file being linked to an episode, through two matchers with different rules. When a link looks wrong, first find which one made it (see [Tracing why a file is linked](troubleshooting.md#tracing-why-a-file-is-linked-to-an-episode)). The numbers in brackets on the diagrams refer to [Known gaps](#known-gaps-and-divergences).
+
+```mermaid
+flowchart TD
+    sync["Sync / Match task"] --> parse["Parse matcher"]
+    scan["Scan Local Files"] --> scanm["Path matcher"]
+    imp["Path import"] --> impm["Path matcher (same code)"]
+    man["Manual actions: Resolve, Match, Fix Eps"] --> you["You choose the show or episode"]
+    parse --> route["Route moves the file"]
+    route --> linked[("file.episode_id set, episode tracked 'match'")]
+    you --> linked
+    you -. "held file, or Fix Eps" .-> route
+    scanm --> confirm{"You click Link or Confirm All?"}
+    confirm -- yes --> link["link-file moves the file"]
+    link -- "known file" --> linked
+    link -- "new file" --> synth[("synthetic-import row, episode tracked 'import'")]
+    impm -- "writes at once" --> synth
+```
+
+---
+
 ## Pipeline A — SFTP scan → download → match → route
 
 ### 1. Scan (`ScanOrchestrator`)
@@ -55,6 +78,21 @@ This result is *not* authoritative on its own — it's passed into the LLM promp
 
 If the LLM is unavailable, returns no response, or returns unparseable JSON, this falls back to **`_heuristic_parse`**: seven ordered regex patterns (`_HEURISTIC_PATTERNS`, most- to least-specific — `"2nd Season 04"` style, `S01E02`, `S01 02`, `E02`, end-anchored bare number, mid-string bare number with optional `v2` suffix, then a leading-space `S01E02` variant). A heuristic match gets a flat `confidence=0.6`; no match at all gets `0.1` and the whole cleaned filename becomes the `show_name` guess. Heuristic results always set `content_type=null` — that field is LLM-only. `FilenameParseResult.llm_ok` is `False` whenever this fallback fired, `True` only for a genuine LLM response — path-import's per-file confirmation (see Pipeline B) relies on this flag directly.
 
+```mermaid
+flowchart TD
+    start["downloaded, or unmatched and not set by hand"] --> read["Read show, season, episode from the FILENAME (LLM, else regex) (1)"]
+    read --> conf{"LLM read it, not a movie, confidence below 0.7?"}
+    conf -- yes --> u1["UNMATCHED"]
+    conf -- no --> name{"Show found by alias, season name or title?"}
+    name -- no --> folder{"Parent folder exactly names a show?"}
+    folder -- no --> u2["UNMATCHED"]
+    name -- yes --> arc{"No season, and an arc label with no season set?"}
+    arc -- yes --> u3["UNMATCHED: add a Season name"]
+    arc -- no --> season["Season: filename, else season name, else season folder"]
+    folder -- yes --> season
+    season --> find["Find the episode (next diagram)"]
+```
+
 **Which files.** Parse takes every `downloaded` file, and every `unmatched` file whose `matched_by` is not `manual`. Unlinking a file (`services/episode_tracking.detach_file_from_episode`, or `PATCH` with a null episode), reassigning it and resolving its orphan all set `manual`. `POST /api/files/{id}/match` with an empty body resets the file to `downloaded`.
 
 **Stage 2 — confidence gate.** Only applies when the LLM actually ran (`llm_ok=True`) and the result isn't a movie (movies legitimately have `episode=null`, which would otherwise trigger the same penalty as a genuinely low-confidence parse). If `confidence < 0.7`, the file is set to `UNMATCHED` with an explanatory `error_message` and the pipeline moves on — no show/episode lookup is even attempted. Heuristic-only results skip this gate entirely and always proceed to lookup, regardless of their fixed 0.6/0.1 confidence.
@@ -78,6 +116,23 @@ If the LLM is unavailable, returns no response, or returns unparseable JSON, thi
 1. `season` known → `(season_number, episode_number)`, then, for a season above 1, the show's `episode_group_map` remap.
 2. `season` unknown, or step 1 missed → the number as an absolute one: `absolute_episode_number == episode` (see [Episode.absolute_episode_number](#episodeabsolute_episode_number-is-now-populated-via-tmdb-episode_groups)), then `season=1, episode_number=episode`. A hit outside the [declared season](#declared-seasons) is rejected. A filename stating season 2 or later is never read this way, so a not-yet-listed `S02E14` cannot become an old episode.
 
+**Lookup order.**
+
+```mermaid
+flowchart TD
+    start["Show, season (maybe none), episode number N"] --> s{"Season + N, then episode-group remap: a row?"}
+    s -- miss --> r{"Refresh TMDB once per show, retry: a row?"}
+    r -- miss --> a{"Filename says no season or 1: N as absolute a row? (5)"}
+    a -- miss --> l{"LLM picks from the episode list, season allowed?"}
+    l -- miss --> no["UNMATCHED, show kept; retried by the next Parse"]
+    l -- movie --> mv["Movie: MATCHED, no episode"]
+    s -- hit --> dup
+    r -- hit --> dup
+    a -- hit --> dup
+    l -- hit --> dup
+    dup["Episode already has a file? Flag duplicate, keep both"] --> ok["episode_id set, MATCHED"]
+```
+
 A season that came from a season name is stricter: only that season and its remap count. Parse records the matched episode's own numbers on the file.
 
 **Stage 4b — refresh on a miss.** For a non-movie show, when the season and remap lookup finds nothing (before step 2, unless there is no season), Parse re-syncs that show's episodes from TMDB (`_episode_refresh.TMDBEpisodeRefresher`, cache bypassed, run in a SAVEPOINT so a failure only discards the refresh) and retries. This covers a new season or episode that TMDB has but the database does not yet. The refresh runs at most once per show per Parse run, the retry only happens if the refresh added episodes, and a dry run never refreshes (its preview does the same read-only lookup and reports a miss as "would leave unmatched unless the episode refresh finds it"). A TMDB failure is logged and treated as "nothing new".
@@ -85,8 +140,6 @@ A season that came from a season name is stricter: only that season and its rema
 **Stage 4c — LLM title match.** Only after that does the LLM pick from the show's episode list; a pick from another season than the declared one is discarded.
 
 If there is still no episode, the file is set to `UNMATCHED` — `show_id` and the parsed season/episode are kept so **Resolve** is pre-filled — with an `error_message` saying what was not found (including the "season not detected" case, where neither the absolute-number nor the Season 1 fallback hit) and a `warn` event. It is not routed to the show root. Movies have no episode rows, so they are never refreshed and stay `MATCHED`.
-
-Unlike Pipeline B, this pipeline attempts the `episode_group_map` cour/season remap (below) only for a season taken from a season name (Stage 3b) — a season mismatch on an explicit `S02`-style marker still falls through rather than being reinterpreted.
 
 **Side effects on a successful match:**
 - The parsed name is added to `show.aliases` / `show.aliases_sources["user"]` (`services/alias_handling.add_alias`) — every subsequent file with that exact name skips the LLM entirely and resolves via the GIN index.
@@ -100,12 +153,23 @@ Unlike Pipeline B, this pipeline attempts the `episode_group_map` cour/season re
 
 Moves every `MATCHED`/`ROUTING` file from staging to its final path. No show/episode *decisions* happen here — it's placement logic:
 
+```mermaid
+flowchart TD
+    start["Files that are MATCHED or ROUTING, with a show"] --> path{"Show folder and both ends inside the media folders?"}
+    path -- no --> err1["ERROR, not moved"]
+    path -- yes --> ep{"Movie, or an episode row for this file?"}
+    ep -- no --> hold["Held: UNMATCHED with a reason, not moved"]
+    ep -- yes --> move["Move to Season NN / original filename"]
+    move -- fails --> err2["ERROR, stays in staging"]
+    move -- ok --> done[("ROUTED, episode tracked (movies: ROUTED only)")]
+```
+
 - Movies (`content_type` or `media_type == "movie"`) go directly to `show.local_path/filename`.
 - Everything else with a known season goes to `show.local_path/Season NN/filename` — **NN is zero-padded by default, but `_season_dir_name` checks the show's directory for an existing unpadded `Season N` convention first** (single-digit seasons only; a show already using `Season 1`/`Season 2` keeps getting unpadded directories for new seasons rather than a mixed `Season 1` + `Season 03`).
 - No season known → placed directly at the show root.
 - Destination collisions get a numeric suffix (`file.1.mkv`, `file.2.mkv`, ...) rather than overwriting.
 - The show folder and the destination must be inside a media library, and the source inside a library or the staging folder. A file that fails this check is not moved: it is marked `error` with the reason, and has to be matched again once the location is fixed.
-- **The episode is settled before anything moves.** A non-movie file with no `episode_id` has it looked up from `parsed_season`+`parsed_episode` (or `absolute_episode_number` if the season is unknown). If there is none, the file is not moved: it becomes `UNMATCHED` with the reason in `error_message` and a `warn` event. A manual match does the same check straight away, after an episode refresh (at most one per show every five minutes). Sync's gap-fill phase retries held hand matches (the ones carrying a reason; a file you unlinked has none) and sends them back to `MATCHED`; picking the episode with **Fix episodes** or on the Data Quality page does too, as does a show rematch that finds it. Switching a show's episode group drops its files' numbers and holds any not yet moved.
+- **The episode is settled before anything moves.** A non-movie file with no `episode_id` has it looked up from `parsed_season`+`parsed_episode` (or `absolute_episode_number` if the season is unknown). If there is none, the file is not moved: it becomes `UNMATCHED` with the reason in `error_message` and a `warn` event. A manual match does the same check straight away, after an episode refresh (at most one per show every five minutes). Sync's gap-fill phase retries held hand matches (the ones carrying a reason; a file you unlinked has none) and sends them back to `MATCHED`; picking the episode with **Fix episodes** or on the Data Quality page does too, as does a show rematch that finds it. The **Fix episodes** dialog also sets an already routed file back to `matched`, so the next Route moves it if its season folder changed. Switching a show's episode group drops its files' numbers and holds any not yet moved.
 
 ---
 
@@ -154,9 +218,27 @@ Before resolving a show, `_import_show` no longer assumes every file grouped und
 
 Delegates the actual DB lookups to the same shared `services/episode_lookup.resolve_episode(session, show_id, season, episode)` Pipeline A uses, but wraps it with extra fallbacks Pipeline A doesn't need (the directory structure already gives this pipeline a season/episode guess to refine, where Pipeline A only has a bare filename):
 
+Scan Local Files uses this same matcher.
+
+```mermaid
+flowchart TD
+    start["A file path"] --> read["Season = season folder, else filename. Episode = regex (1)"]
+    read --> num{"Episode number found?"}
+    num -- no --> llm{"LLM reads a number from the filename?"}
+    num -- yes --> s{"Season + N, then episode-group remap: a row?"}
+    llm -- yes --> s
+    llm -- "no: match by title" --> l{"LLM picks from the episode list, season allowed?"}
+    s -- miss --> a{"Filename says no season or 1: N as absolute a row? (5)"}
+    a -- miss --> l
+    l -- miss --> no["unmatched"]
+    s -- hit --> ok["Episode proposed"]
+    a -- hit --> ok
+    l -- hit --> ok
+```
+
 1. If regex found no episode at all, `services/episode_match_llm.llm_parse_episode` (lightweight prompt — season/episode only, no show name needed since the directory already told us that) attempts to fill it in from the bare filename.
 2. `season` known → `resolve_episode` exact `(season_number, episode_number)` lookup.
-3. **On a miss with `season > 1`**: tries `services/episode_group_mapping.resolve_declared_season(show.episode_group_map, season, episode)` first — a declared season/episode that doesn't exist in TMDB's real structure (e.g. a fansub's `Season 02` cour-folder for a show TMDB tracks as one absolute season) gets remapped to the real `(season, episode)` and re-looked-up via `resolve_episode`. If that doesn't resolve either, falls back to an absolute-number lookup (`resolve_episode(..., season=None, episode=absolute_guess)`, using `entry.absolute_candidate` when the entry came from the ambiguous compact-code guess, or the bare episode number otherwise) *before* finally trying the LLM. This is what correctly resolves `One Piece 212.mkv` (guessed `S02E12`, but `212` is the real absolute episode) and `Bleach - 260 Conclusion!...avi` (same shape) without ever hitting the LLM.
+3. **On a miss with `season > 1`**: tries `services/episode_group_mapping.resolve_declared_season(show.episode_group_map, season, episode)` first — a declared season/episode that doesn't exist in TMDB's real structure (e.g. a fansub's `Season 02` cour-folder for a show TMDB tracks as one absolute season) gets remapped to the real `(season, episode)` and re-looked-up via `resolve_episode`. If that doesn't resolve either, and the filename itself does not state season 2 or later (`season_folders.may_read_as_absolute`), falls back to an absolute-number lookup (`resolve_episode(..., season=None, episode=absolute_guess)`, using `entry.absolute_candidate` when the entry came from the ambiguous compact-code guess, or the bare episode number otherwise) *before* finally trying the LLM. This is what correctly resolves `One Piece 212.mkv` (guessed `S02E12`, but `212` is the real absolute episode) and `Bleach - 260 Conclusion!...avi` (same shape) without ever hitting the LLM.
 4. `season == 1` or unknown → same absolute-number lookup (no remap attempt — the remap step is specifically for a *mismatched* declared season), then the full-episode-list LLM match (`services/episode_match_llm.llm_match_episode` — sends the show's entire episode list + filename, asks the LLM to pick one).
 
 #### Declared seasons
@@ -173,11 +255,25 @@ Every LLM call site in this pipeline (`services/episode_match_llm.llm_parse_epis
 
 ## Show-scoped scan (Scan Local Files) — episode matching without a full pipeline
 
-`POST /shows/{show_id}/scan-local-files` (`services/path_parser.scan_show_directory`) is a read-only, third way to discover files, for a single already-known show. It doesn't resolve *which* show a file belongs to — the show is a request parameter, not something extracted from the file — so it only needs the *episode*-matching half of Pipeline B, not show resolution.
+`POST /shows/{show_id}/scan-local-files` (`services/path_parser.scan_show_directory`) is a third way to discover files, for a single already-known show. It doesn't resolve *which* show a file belongs to — the show is a request parameter, not something extracted from the file — so it only needs the *episode*-matching half of Pipeline B, not show resolution.
 
-- **Directory walk.** Walks `show.local_path` recursively (`os.walk`, following symlinked season folders that stay inside the media libraries), reusing `services/file_filters.py`'s extension allowlist and sample/screens/thumbs.db exclusion — the same rules the SFTP scan pipeline applies, not `path_parser.py`'s separately-drifted list (see [Known gaps](#path_parserpys-extension-allowlist-has-drifted-from-file_filterspys) below). Season is detected from any [season folder](#declared-seasons) above the file, and episode number from the filename, both reusing the same `_parse_episode`/`_detect_season_from_segments` helpers `parse_line` uses for bulk import, so the two features can't drift apart on parsing behavior.
+```mermaid
+flowchart TD
+    start["Each file under the show folder that has no episode"] --> ep{"Matcher found an episode?"}
+    ep -- no --> un["unmatched: pick the episode yourself"]
+    ep -- yes --> tr{"Taken? Tracked by a live file, or claimed earlier in the scan (4)"}
+    tr -- yes --> cf["conflict"]
+    tr -- no --> ma["matched: waits for Link or Confirm All"]
+    cf -- "you replace" --> ma
+    ma -- "you confirm" --> mv["Move into the season folder, reuse the file's record"]
+    mv -- fails --> err["Nothing linked, see the API log"]
+    mv -- "known file" --> real[("ROUTED, tracked 'match'")]
+    mv -- "new file" --> new[("synthetic row, tracked 'import'")]
+```
+
+- **Directory walk.** Walks `show.local_path` recursively (`os.walk`, following symlinked season folders that stay inside the media libraries), reusing `services/file_filters.py`'s extension allowlist and sample/screens/thumbs.db exclusion — the same rules the SFTP scan pipeline applies, which path import shares. Season is detected from any [season folder](#declared-seasons) above the file, and episode number from the filename, both reusing the same `_parse_episode`/`_detect_season_from_segments` helpers `parse_line` uses for bulk import, so the two features can't drift apart on parsing behavior.
 - **Episode matching.** Each candidate file is resolved via `services/episode_file_matching.match_entry_to_episode` — extracted out of Pipeline B's `_find_episode` so both features share one implementation (regex heuristics → `episode_group_map` remap → absolute-number lookup → LLM fallback) instead of two copies. A file is skipped only if its `DownloadedFile` record links an episode, is ignored, or is still being processed; `services/file_path_lookup.PathIndex` compares decoded paths exactly, and matches this show's synthetic-import records on parent folder plus filename because those may hold host-side paths.
-- **Result, not a write.** Nothing is persisted by the scan itself. Each file comes back with a proposed episode and a `status`: `matched` (untracked, ready to confirm), `unmatched` (nothing resolved), or `conflict` (the proposed episode is already tracked by a different file, or is linked by another record, or was already claimed by an earlier row in the same scan — e.g. a duplicate). Confirming a `matched` row calls `POST /shows/{show_id}/episodes/{episode_id}/link-file`, the same endpoint the manual **Match File** action uses (`orchestrators/episode_link_orchestrator.py`). It moves the file into its season folder, then reuses the file's unlinked record if there is one. Otherwise it creates a display-only, already-`ROUTED` synthetic `DownloadedFile` via `services/synthetic_file.py` (the same helper bulk path-import's `_create_synthetic_import_file` uses) and marks the episode tracked with `tracked_source="import"`, keeping it in the same `assign-import` reassignment pool as bulk-imported episodes. An episode held only by `missing` files is offered as `matched` with `replaces_missing`, and `link-file` accepts it without `replace`. Before proposing, the scan reconciles `missing` status (`services/file_reconciliation.py`): it does nothing when the show folder is not there, checks synthetic-import rows only when their path is inside that folder, and restores a library file to `routed`. Manual match and relink flag a second copy of an episode (`duplicate_of_file_id`) as Parse does, and `matched_by` is `llm` only when the LLM read the filename or picked the episode.
+- **Result, not a write.** The scan persists no match; only `missing` statuses are updated first (below). Each file comes back with a proposed episode and a `status`: `matched` (untracked, ready to confirm), `unmatched` (nothing resolved), or `conflict` (the proposed episode is already tracked by a different file, or is linked by another record, or was already claimed by an earlier row in the same scan — e.g. a duplicate). Confirming a `matched` row calls `POST /shows/{show_id}/episodes/{episode_id}/link-file`, the same endpoint the manual **Match File** action uses (`orchestrators/episode_link_orchestrator.py`). It moves the file into its season folder, then reuses the file's unlinked record if there is one. Otherwise it creates a display-only, already-`ROUTED` synthetic `DownloadedFile` via `services/synthetic_file.py` (the same helper bulk path-import's `_create_synthetic_import_file` uses) and marks the episode tracked with `tracked_source="import"`, keeping it in the same `assign-import` reassignment pool as bulk-imported episodes. An episode held only by `missing` files is offered as `matched` with `replaces_missing`, and `link-file` accepts it without `replace`. Before proposing, the scan reconciles `missing` status (`services/file_reconciliation.py`): it does nothing when the show folder is not there, checks synthetic-import rows only when their path is inside that folder, and restores a library file to `routed`. Manual match and relink flag a second copy of an episode (`duplicate_of_file_id`) as Parse does, and `matched_by` is `llm` only when the LLM read the filename or picked the episode.
 
 ---
 
@@ -208,6 +304,38 @@ There is no single "decide content type" function; each entry point does it diff
 
 ---
 
+## The two matchers, and what else changes links
+
+| | Parse | Scan Local Files and path import |
+|---|---|---|
+| Who reads the filename | LLM first; regex fills gaps or replaces it | Regex first; LLM only when no number is found |
+| Season, highest priority first | Filename, season name, season folder | Season folder, filename |
+| Season folders recognised | `Season 2`, `S02`, `Specials` | Same |
+| TMDB refresh on a miss | Yes, once per show per run | No |
+
+### Manual actions
+
+| You do this | Effect on the link |
+|---|---|
+| Scan Local Files → Link, or type a path | Refused if the episode is tracked (unless replacing, or its files are all missing), the path is outside the show folder, or the file belongs to another show or is being processed. |
+| Match file → existing file, or Fix Eps | Links, tracks `match`, takes the episode's numbers, marks the file set by hand. A held file goes to Route. In the Fix Eps dialog, any file goes back to `matched`, so the next Route moves a routed file if its season folder changed. Refused (409) if the episode is tracked by another file. |
+| Fix Eps → none, or Clear assignment | The file becomes `unmatched` and set by hand, its numbers dropped, so Parse leaves it alone. Scan still offers it, but not in Confirm All. Clear assignment deletes synthetic rows. |
+| Resolve / Fix Show (choose a show) | Uses the numbers already on the file. A hit links and tracks it; a miss holds it with the reason. |
+| Retry auto-match | Back to `downloaded` with no show or episode; Parse reads it again. |
+| Data Quality → resolve orphan | Links the episode you pick and queues a held file for Route. |
+| Assign imported name | Moves the tracked filename to another episode. No file moves. |
+
+### Other events
+
+| Event | What happens to links |
+|---|---|
+| Sync, gap-fill step | Refreshes shows with waiting files, then retries `matched` files and hand-matched held files. A file you unlinked is not retried. |
+| Sync Episodes / metadata refresh | Updates rows by TMDB id, so links follow the row. |
+| Switch a show's episode group | Files lose their numbers and links; any not yet moved is held for you. |
+| Rematch a show to another TMDB id | Rows are rebuilt and files reattached by (season, episode), otherwise orphaned. |
+
+---
+
 ## Data model reference
 
 **`Show`** — fields relevant to matching/routing: `content_type` (see above), `media_type` (TMDB's own `tv`/`movie`, never user-editable), `sys_name` (filesystem-safe directory name, derived from title), `local_path`, `aliases` (flat, GIN-indexed `list[str]`, lower-cased), `aliases_sources` (`{"tmdb": [...], "llm": [...], "user": [...]}` — the provenance map the UI reads/writes; `aliases` is always the deduplicated union), `season_aliases` (`{lower-cased name: season_number}` — user-entered season names such as arc titles; separate from `aliases`, see Stage 3b)., `sync_specials` (bool; opts the show into TMDB season 0 sync, as does a season name mapped to 0 — see Stage 3b)
@@ -224,9 +352,17 @@ There is no single "decide content type" function; each entry point does it diff
 
 These are real, current behaviors worth knowing about when debugging a specific file — not proposals.
 
-#### `path_parser.py`'s extension allowlist has drifted from `file_filters.py`'s
+#### Still open
 
-`path_parser._MEDIA_EXTENSIONS` (path-import) has 9 entries and does **not** include `.iso`, `.av1`, or `.ogm`, which `file_filters.MEDIA_EXTENSIONS` (SFTP scan) has had since a recent fix. A path-list import containing any of those three extensions silently drops that line — no warning, not counted as unmatched, just absent from every count in the task's result summary. Not yet filed as a tracked issue.
+1. **Sync and Scan can pick different seasons for one file.** Parse trusts the filename, then a season name, then the season folder. Scan and import trust the season folder first, so `Season 2/Show S01E05` reads as S01E05 by Sync and S02E05 by Scan.
+2. **Resolve can leave a file held that Sync would have matched.** Manual match looks up the parsed season and number (refreshing TMDB at most every five minutes). It does not try an episode-group remap, an absolute number for a known season, or the LLM.
+3. **A new episode can be unmatched in Scan although Sync would find it.** Scan and import use the episodes already stored; they do not refresh TMDB on a miss.
+
+#### Deliberate
+
+4. **An episode can still show tracked although its file is gone.** Tracking is never cleared automatically. The file is marked `missing` and no longer blocks a replacement. Scan checks only when the show folder is reachable, and checks imported records only inside that folder.
+5. **A file in Season 1 can link to an episode of a later season.** For continuously numbered shows, a declared Season 1 accepts an absolute number or an LLM pick from any season.
+6. **Movie files can be marked missing while a share is down**, if the unmounted mount point remains as an empty folder. Only the status changes; nothing is moved or untracked.
 
 #### `Episode.absolute_episode_number` is now populated via TMDB `episode_groups` (issue #330/#332, fixed)
 
