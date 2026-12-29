@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -9,11 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jidou.api.dependencies import get_llm_service
+from jidou.api.dependencies import get_llm_service, get_tmdb
 from jidou.api.file_read_query import reload_file_read
 from jidou.api.lookups import get_show_or_404, require_library_folder
 from jidou.database import get_session
 from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
+from jidou.orchestrators._episode_refresh import cooldown_refresher
 from jidou.orchestrators.episode_link_orchestrator import BUSY_STATUSES
 from jidou.schemas.file_schema import EpisodeBrief, FileRead
 from jidou.schemas.show_schema import (
@@ -29,6 +31,7 @@ from jidou.services.path_parser import path_comparison_key, scan_show_directory
 from jidou.services.path_transport import decode_path_bytes, decode_path_bytes_for_display
 from jidou.services.specials import specials_disabled_note
 from jidou.services.synthetic_file import create_synthetic_import_file, synthetic_remote_path
+from jidou.services.tmdb import TMDBService
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +48,7 @@ async def scan_show_local_files(
     show_id: int,
     db_session: AsyncSession = Depends(get_session),  # noqa: B008
     llm: LLMService = Depends(get_llm_service),  # noqa: B008
+    tmdb: TMDBService = Depends(get_tmdb),  # noqa: B008
 ) -> list[ScannedFileMatch]:
     """List and auto-match media files found under a show's own local directory.
 
@@ -62,9 +66,10 @@ async def scan_show_local_files(
     is flagged ``missing``, and any previously-flagged row found present
     again is restored — see
     :func:`~jidou.services.file_reconciliation.reconcile_local_file_existence`.
-    Aside from that status housekeeping, matching itself is read-only:
-    nothing is written until a proposal is confirmed via
-    ``link-file``.
+    When a file's numbers are not among the stored episodes, the show's episodes
+    are refreshed from TMDB once (at most every five minutes) and saved. Apart
+    from that and the status housekeeping, matching is read-only: no file is
+    linked until a proposal is confirmed via ``link-file``.
 
     A file is skipped only when its ``DownloadedFile`` row links an episode, is
     ignored, or is still being processed. A known file with no episode is
@@ -88,6 +93,7 @@ async def scan_show_local_files(
         db_session: DB session (injected).
         llm: LLM service (injected) — used as a fallback when regex parsing
             can't resolve a filename; matching still works without one.
+        tmdb: TMDB service (injected), for the refresh on a missed episode.
 
     Returns:
         One :class:`ScannedFileMatch` per file found, sorted by path.
@@ -122,13 +128,22 @@ async def scan_show_local_files(
         row.episode_id for row in rows if row.status != FileStatus.MISSING
     }
     claimed_episode_ids -= held_by_missing
+    refresh = None
+    if show.media_type != "movie":
+        refresh = partial(cooldown_refresher(db_session, tmdb).refresh_episodes, show)
     for entry in entries:
         matches = known.matching(entry.raw_path)
         if any(row.episode_id is not None or row.status in _HIDDEN_STATUSES for row in matches):
             continue
 
         ep, season, episode_number = await match_entry_to_episode(
-            db_session, llm, show_id, show.title, entry, show.episode_group_map
+            db_session,
+            llm,
+            show_id,
+            show.title,
+            entry,
+            show.episode_group_map,
+            refresh=refresh,
         )
 
         cleared_by_user = any(

@@ -125,3 +125,20 @@ class CooldownEpisodeRefresher:
             return False
         self.recent[show.id] = now
         return await self.inner.refresh_episodes(show)
+
+
+# When each show was last refreshed on demand, across requests.
+recent_refreshes: dict[int, float] = {}
+
+
+def cooldown_refresher(session: AsyncSession, tmdb: TMDBService) -> EpisodeRefresher:
+    """Build the refresher for request handlers, one TMDB sync per show per cooldown.
+
+    Args:
+        session: Active async SQLAlchemy session shared with the caller.
+        tmdb: Configured TMDBService instance.
+
+    Returns:
+        A TMDB-backed refresher whose cooldown is shared by every caller.
+    """
+    return CooldownEpisodeRefresher(TMDBEpisodeRefresher(session, tmdb), recent_refreshes)

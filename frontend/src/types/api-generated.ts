@@ -1312,9 +1312,10 @@ export interface paths {
          *     is flagged ``missing``, and any previously-flagged row found present
          *     again is restored — see
          *     :func:`~jidou.services.file_reconciliation.reconcile_local_file_existence`.
-         *     Aside from that status housekeeping, matching itself is read-only:
-         *     nothing is written until a proposal is confirmed via
-         *     ``link-file``.
+         *     When a file's numbers are not among the stored episodes, the show's episodes
+         *     are refreshed from TMDB once (at most every five minutes) and saved. Apart
+         *     from that and the status housekeeping, matching is read-only: no file is
+         *     linked until a proposal is confirmed via ``link-file``.
          *
          *     A file is skipped only when its ``DownloadedFile`` row links an episode, is
          *     ignored, or is still being processed. A known file with no episode is
@@ -1338,6 +1339,7 @@ export interface paths {
          *         db_session: DB session (injected).
          *         llm: LLM service (injected) — used as a fallback when regex parsing
          *             can't resolve a filename; matching still works without one.
+         *         tmdb: TMDB service (injected), for the refresh on a missed episode.
          *
          *     Returns:
          *         One :class:`ScannedFileMatch` per file found, sorted by path.

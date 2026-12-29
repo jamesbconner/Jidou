@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Sequence
+from functools import partial
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +12,8 @@ from jidou.models.downloaded_file import DownloadedFile, FileStatus, MatchedBy
 from jidou.models.episode import Episode
 from jidou.models.show import ContentType, Show
 from jidou.orchestrators._episode_refresh import (
-    CooldownEpisodeRefresher,
     EpisodeRefresher,
-    TMDBEpisodeRefresher,
+    cooldown_refresher,
 )
 from jidou.orchestrators._show_provisioning import (
     generate_aliases_best_effort,
@@ -24,7 +24,7 @@ from jidou.orchestrators.tmdb_orchestrator import TMDBOrchestrator
 from jidou.schemas.file_schema import FileMatchRequest
 from jidou.services.alias_handling import add_alias, sanitize_alias
 from jidou.services.duplicate_files import set_duplicate_flag
-from jidou.services.episode_lookup import resolve_episode
+from jidou.services.episode_file_matching import resolve_by_number_with_refresh
 from jidou.services.episode_tracking import (
     clear_if_unreferenced,
     dismiss_orphans_for_file,
@@ -33,7 +33,7 @@ from jidou.services.episode_tracking import (
     missing_episode_message,
 )
 from jidou.services.filename_parser import heuristic_se
-from jidou.services.folder_routing import folder_candidate
+from jidou.services.folder_routing import folder_candidate, folder_season
 from jidou.services.llm_service import LLMService
 from jidou.services.tmdb import TMDBService
 from jidou.services.tmdb_mapping import build_show_fields, fetch_show_metadata, stamp_refreshed
@@ -55,10 +55,6 @@ def _fill_missing_show_fields(show: Show, payload: FileMatchRequest) -> None:
         show.local_path = payload.local_path
     if payload.content_type and not show.content_type:
         show.content_type = ContentType(payload.content_type)
-
-
-# When each show was last refreshed for a manual match, across requests.
-_recent_refreshes: dict[int, float] = {}
 
 
 class ManualMatchOrchestrator:
@@ -93,9 +89,7 @@ class ManualMatchOrchestrator:
         self.tmdb = tmdb
         self.llm = llm
         self.remote_roots = tuple(remote_roots)
-        self.episode_refresher = episode_refresher or CooldownEpisodeRefresher(
-            TMDBEpisodeRefresher(session, tmdb), _recent_refreshes
-        )
+        self.episode_refresher = episode_refresher or cooldown_refresher(session, tmdb)
 
     async def match(self, file: DownloadedFile, payload: FileMatchRequest) -> DownloadedFile:
         """Execute the manual-match pipeline and return the updated file.
@@ -368,11 +362,30 @@ class ManualMatchOrchestrator:
             file.id,
         )
 
+    def _filename_season(self, file: DownloadedFile) -> int | None:
+        """Return the season the filename states, as far as the record can tell.
+
+        ``parsed_season`` may have come from a season folder instead, which does
+        not stop the number being read as an absolute one.
+
+        Args:
+            file: The file being assigned.
+
+        Returns:
+            The stated season, or None when only a folder (or nothing) names one.
+        """
+        stated = heuristic_se(file.original_filename)
+        if stated is not None:
+            return stated[0]
+        if file.parsed_season == folder_season(file.remote_path, self.remote_roots):
+            return None
+        return file.parsed_season
+
     async def _link_or_hold(self, file: DownloadedFile, show: Show) -> None:
         """Link *file* to its episode, or leave it UNMATCHED so routing won't move it.
 
-        A miss on a readable number refreshes the show's episodes once and tries
-        again, since the episode may have aired since the last sync.
+        The number is looked up as Parse does it: season, episode groups, a
+        refresh of the show's episodes on a miss, then the absolute number.
 
         Args:
             file: The file being assigned (mutated in place).
@@ -380,13 +393,23 @@ class ManualMatchOrchestrator:
         """
         ep: Episode | None = None
         if file.parsed_episode is not None:
-            ep = await resolve_episode(
-                self.session, show.id, file.parsed_season, file.parsed_episode
+            hit = await resolve_by_number_with_refresh(
+                self.session,
+                show.id,
+                show.episode_group_map,
+                file.parsed_season,
+                file.parsed_episode,
+                refresh=partial(self.episode_refresher.refresh_episodes, show),
+                filename_season=self._filename_season(file),
+                declared=file.parsed_season,
+                filename=file.original_filename,
             )
-            if ep is None and await self.episode_refresher.refresh_episodes(show):
-                ep = await resolve_episode(
-                    self.session, show.id, file.parsed_season, file.parsed_episode
-                )
+            if hit is not None:
+                ep = hit[0]
+                # A remapped or absolute hit is numbered differently from the
+                # filename; routing picks the season folder from these fields.
+                file.parsed_season = ep.season_number
+                file.parsed_episode = ep.episode_number
         if ep is None:
             file.status = FileStatus.UNMATCHED
             file.error_message = missing_episode_message(file, show.title)

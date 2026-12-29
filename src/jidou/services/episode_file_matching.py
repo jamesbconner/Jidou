@@ -7,6 +7,7 @@ instead of maintaining two copies of the same lookup chain.
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -200,6 +201,73 @@ async def resolve_by_number(
     return None
 
 
+async def resolve_by_number_with_refresh(
+    session: AsyncSession,
+    show_id: int,
+    episode_group_map: dict[str, object] | None,
+    season: int | None,
+    episode: int,
+    *,
+    refresh: Callable[[], Awaitable[bool]] | None,
+    filename_season: int | None,
+    declared: int | None,
+    filename: str,
+    absolute: int | None = None,
+    on_event: OnEvent | None = None,
+) -> tuple[Episode, int | None, int] | None:
+    """:func:`resolve_by_number`, refreshing the show's episodes before guessing.
+
+    With a refresher, a miss on the season (and its episode groups) refreshes and
+    retries before the number is read as an absolute one, so a newly aired episode
+    is not mistaken for an old one. Without a season the absolute number is the
+    only lookup there is, so it runs on both sides of the refresh.
+
+    Args:
+        session: Active async SQLAlchemy session.
+        show_id: Database ID of the parent show.
+        episode_group_map: The show's stored episode-group map, or None.
+        season: Season to look up, or None for an absolute number.
+        episode: Episode number.
+        refresh: Refreshes the show's episodes, returning True when new ones
+            arrived; None to look up the stored episodes only.
+        filename_season: Season the filename states; 2 or later is never read
+            as an absolute number.
+        declared: Season the folder or filename names; see :func:`resolve_by_number`.
+        filename: File being matched, for the rejection report.
+        absolute: Number to try as an absolute one; defaults to *episode*.
+        on_event: Optional async callback for progress/log reporting.
+
+    Returns:
+        ``(episode_row, season, episode_number)`` on a hit, else None.
+    """
+    may_be_absolute = season is None or may_read_as_absolute(filename_season)
+
+    async def lookup(try_absolute: bool) -> tuple[Episode, int | None, int] | None:
+        return await resolve_by_number(
+            session,
+            show_id,
+            episode_group_map,
+            season,
+            episode,
+            declared=declared,
+            filename=filename,
+            absolute=absolute,
+            try_absolute=try_absolute,
+            on_event=on_event,
+        )
+
+    if refresh is None:
+        return await lookup(may_be_absolute)
+
+    before_guessing = season is None
+    hit = await lookup(before_guessing)
+    if hit is None and await refresh():
+        hit = await lookup(before_guessing)
+    if hit is None and season is not None and may_be_absolute:
+        hit = await lookup(True)
+    return hit
+
+
 async def match_entry_to_episode(
     session: AsyncSession,
     llm: LLMService | None,
@@ -208,6 +276,7 @@ async def match_entry_to_episode(
     entry: ParsedPathEntry,
     episode_group_map: dict[str, object] | None = None,
     on_event: OnEvent | None = None,
+    refresh: Callable[[], Awaitable[bool]] | None = None,
 ) -> tuple[Episode | None, int | None, int | None]:
     """Match a parsed path entry to an Episode row.
 
@@ -249,6 +318,8 @@ async def match_entry_to_episode(
             or None if never built.
         on_event: Optional async callback ``(level, msg, ctx)`` for
             progress/log reporting.
+        refresh: Refreshes the show's episodes after a season miss, before the
+            absolute and LLM fallbacks (see :func:`resolve_by_number_with_refresh`).
 
     Returns:
         ``(episode, season, episode_number)`` where ``episode`` is the
@@ -289,16 +360,17 @@ async def match_entry_to_episode(
     guessed = entry.absolute_candidate is not None and not entry.season_from_folder
     declared = None if guessed else season
 
-    hit = await resolve_by_number(
+    hit = await resolve_by_number_with_refresh(
         session,
         show_id,
         episode_group_map,
         season,
         episode,
+        refresh=refresh,
+        filename_season=filename_season,
         declared=declared,
         filename=filename,
         absolute=entry.absolute_candidate,
-        try_absolute=season is None or may_read_as_absolute(filename_season),
         on_event=on_event,
     )
     if hit is not None:
