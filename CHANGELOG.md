@@ -14,6 +14,9 @@ Hotfix: Scan Local Files and Resolve find episodes the way Sync does.
 - **Scan Local Files** did not find episodes that had aired since the show was last synced. A miss now refreshes the show from TMDB once, before any guess.
 - **Resolve** and **Fix Show** held files that Sync would have matched. They now follow episode groups and read absolute numbers.
 
+### Security
+- A failed TMDB request could write the API key to the logs. The error now names only the endpoint and status.
+
 ## [0.5.9] — 2026-12-28
 
 Hotfix: missing files are handled safely, and matches are labelled honestly.

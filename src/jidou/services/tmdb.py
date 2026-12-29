@@ -279,6 +279,14 @@ class TMDBService:
                     response = await client.get(url, params=params)
                     response.raise_for_status()
                     return response
+            except httpx.HTTPStatusError as exc:
+                # The library's message quotes the full URL, API key included, and
+                # callers log it or return it to the client.
+                raise httpx.HTTPStatusError(
+                    f"TMDB {endpoint} returned HTTP {exc.response.status_code}",
+                    request=exc.request,
+                    response=exc.response,
+                ) from None
             except httpx.TransportError as exc:
                 if attempt == self._MAX_TRANSPORT_RETRIES:
                     logger.error(
