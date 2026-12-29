@@ -8,12 +8,15 @@ from typing import Any, Final
 import httpx2 as httpx
 
 from jidou.config import settings
-from jidou.services import http_log_redaction as _http_log_redaction  # noqa: F401
 from jidou.services.cache import cache
+from jidou.services.http_log_redaction import install_http_log_redaction
 from jidou.services.rate_limiter import rate_limiter
 from jidou.services.single_flight import ElectedSingleFlight
 
 logger = logging.getLogger(__name__)
+
+# The API key travels in the query string of every request.
+install_http_log_redaction()
 
 # Endpoint-prefix TTL overrides (seconds), checked in order — first match wins.
 # Everything not listed here falls back to the cache's configured default

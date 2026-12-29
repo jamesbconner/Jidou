@@ -1,7 +1,7 @@
 """Keep credentials in request URLs out of the HTTP client's log lines.
 
-``httpx2`` logs every request at INFO with its full URL. Importing this module
-installs the filter, so any service that sends a secret in a URL imports it.
+``httpx2`` logs every request at INFO with its full URL, so any service that
+sends a secret in a URL calls :func:`install_http_log_redaction`.
 """
 
 import contextvars
@@ -69,10 +69,8 @@ class RedactUrlsFilter(logging.Filter):
         return True
 
 
-def _install_http_log_redaction() -> None:
+def install_http_log_redaction() -> None:
+    """Add the redaction filter to the HTTP client's logger, once."""
     http_logger = logging.getLogger("httpx2")
     if not any(isinstance(f, RedactUrlsFilter) for f in http_logger.filters):
         http_logger.addFilter(RedactUrlsFilter())
-
-
-_install_http_log_redaction()

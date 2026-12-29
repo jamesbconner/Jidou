@@ -42,10 +42,15 @@ import httpx2 as httpx
 from redis.exceptions import RedisError
 
 from jidou.services.cache import CacheBackend, cache
-from jidou.services.http_log_redaction import in_feed_fetch, redact_url
+from jidou.services.http_log_redaction import (
+    in_feed_fetch,
+    install_http_log_redaction,
+    redact_url,
+)
 from jidou.services.rate_limiter import RateLimiter, feed_rate_limiter
 
 logger = logging.getLogger(__name__)
+install_http_log_redaction()
 
 MAX_FEED_BYTES = 5 * 1024 * 1024
 MAX_ENTRIES = 200
